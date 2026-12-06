@@ -148,7 +148,7 @@ export async function handleApiRequest(req, res) {
   if (req.method === 'GET' && url.pathname === '/whatsapp/qr') {
     const tidQr = url.searchParams.get('tenantId') || '';
     const sigQr = url.searchParams.get('sig') || '';
-    const qrSecret = process.env.OAUTH_STATE_SECRET || process.env.API_TOKEN || config.apiToken || '';
+    const qrSecret = process.env.OAUTH_STATE_SECRET || process.env.MEMORY_ENCRYPTION_KEY || process.env.API_TOKEN || config.apiToken || '';
     const sigEsperada = qrSecret && esTenantIdValido(tidQr) && tidQr !== 'propietario'
       ? crypto.createHmac('sha256', qrSecret).update(`qr:${tidQr}`).digest('hex').slice(0, 24)
       : '';
@@ -605,7 +605,7 @@ export async function handleApiRequest(req, res) {
         res.end(renderizarPaginaQrComercio(tidWa, estadoInfo));
         return;
       }
-      const qrSecret = process.env.OAUTH_STATE_SECRET || process.env.API_TOKEN || config.apiToken || '';
+      const qrSecret = process.env.OAUTH_STATE_SECRET || process.env.MEMORY_ENCRYPTION_KEY || process.env.API_TOKEN || config.apiToken || '';
       const basePublica = (process.env.DAVIS_PUBLIC_URL || `http://${req.headers.host || '127.0.0.1:' + PUERTO}`).replace(/\/+$/, '');
       const sigQr = qrSecret ? crypto.createHmac('sha256', qrSecret).update(`qr:${tidWa}`).digest('hex').slice(0, 24) : '';
       const qrUrlPublica = sigQr ? `${basePublica}/whatsapp/qr?tenantId=${encodeURIComponent(tidWa)}&sig=${sigQr}` : null;

@@ -554,8 +554,8 @@ export async function procesarMensajesEntrantes(sock, { messages, type }, deps =
             });
 
             const basePublica = (process.env.DAVIS_PUBLIC_URL || process.env.PUBLIC_BASE_URL || '').replace(/\/+$/, '');
-            const qrSecret = process.env.OAUTH_STATE_SECRET || process.env.API_TOKEN || config.apiToken || '';
-            const sigQr = qrSecret ? crypto.createHmac('sha256', qrSecret).update('waqr:' + slug).digest('hex').slice(0, 24) : '';
+            const qrSecret = process.env.OAUTH_STATE_SECRET || process.env.MEMORY_ENCRYPTION_KEY || process.env.API_TOKEN || config.apiToken || '';
+            const sigQr = qrSecret ? crypto.createHmac('sha256', qrSecret).update(`qr:${slug}`).digest('hex').slice(0, 24) : '';
             const calUrl = basePublica ? `${basePublica}/oauth/google/start?tenantId=${encodeURIComponent(slug)}&servicio=calendar` : null;
             const qrUrl = (basePublica && sigQr) ? `${basePublica}/whatsapp/qr?tenantId=${encodeURIComponent(slug)}&sig=${sigQr}` : null;
             const bloqueEnlaces = (calUrl || qrUrl)
