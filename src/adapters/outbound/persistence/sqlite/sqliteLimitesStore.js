@@ -48,7 +48,7 @@ export function crearSqliteLimitesStore(db) {
   // dejaba al tenant bloqueado para siempre (observado en produccion el
   // 22 nov 2026). Si la peticion original sigue viva y confirma tarde, su
   // confirmarMedicion falla cerrado (ticket ya borrado), nunca al reves.
-  const TTL_MEDICION_MS = 10 * 60 * 1000;
+  const TTL_MEDICION_MS = 2 * 60 * 1000;
   const decidir = db.transaction((tenantId, ahora, consumirPeticion) => {
     const fila = leerFila.get(tenantId);
     if (!fila || (fila.tokens_dia === null && fila.tokens_mes === null && fila.peticiones_minuto === null)) {

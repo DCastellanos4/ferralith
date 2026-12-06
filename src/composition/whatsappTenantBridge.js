@@ -13,7 +13,7 @@ import { procesarComandoAutoservicio } from '../services/tenantSelfService.js';
 import { dispararExtraccionGrafoAsincrona } from '../services/knowledgeGraphAutoExtractor.js';
 import { obtenerHistorial, registrarIntercambio } from '../services/conversationHistoryService.js';
 
-export function crearPuenteWhatsAppTenants({ tenantRepository, limitesStore, quotaService, llmProvider, esPropietario, mcpRegistry, qdrantSecondBrain, memoryRepository } = {}) {
+export function crearPuenteWhatsAppTenants({ tenantRepository, limitesStore, quotaService, llmProvider, esPropietario, mcpRegistry, qdrantSecondBrain, memoryRepository, businessProfileStore, oauthTokenStore, oauthEncryptionKey, googleClientId, publicUrlOAuth } = {}) {
   const storeUso = quotaService || limitesStore;
   if (!tenantRepository || !storeUso || typeof esPropietario !== 'function') throw new TypeError('Puente WhatsApp requiere repositorios y comprobacion owner.');
   // La identidad verificada se liga al objeto inbound creado AQUI; copiar sus
@@ -65,7 +65,14 @@ export function crearPuenteWhatsAppTenants({ tenantRepository, limitesStore, quo
     let respuesta;
     const historial = obtenerHistorial(jid, { tenantId: tid }).slice(-10);
     try {
-      respuesta = await (ensayo ? processor.procesarMensajeEnAmbito : processor.procesarMensajeEntrante)(inbound, { historial });
+      const opciones = {
+        ...(businessProfileStore ? { businessProfileStore } : {}),
+        ...(oauthTokenStore ? { oauthTokenStore } : {}),
+        ...(oauthEncryptionKey ? { oauthEncryptionKey } : {}),
+        ...(googleClientId ? { googleClientId } : {}),
+        ...(publicUrlOAuth ? { publicUrlOAuth } : {}),
+      };
+      respuesta = await (ensayo ? processor.procesarMensajeEnAmbito : processor.procesarMensajeEntrante)(inbound, { historial, opciones });
       if (typeof respuesta === 'string' && respuesta.trim()) {
         try { registrarIntercambio(jid, texto, respuesta, { tenantId: tid }); } catch {}
         dispararExtraccionGrafoAsincrona(texto, respuesta, { tenantId: tid });

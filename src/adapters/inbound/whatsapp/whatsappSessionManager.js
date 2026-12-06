@@ -171,7 +171,7 @@ export async function iniciarSesionComercio(tenantId, deps = {}) {
   afirmarTenantId(tenantId);
   if (tenantId === TENANT_PROPIETARIO) throw new Error('El propietario usa la sesion principal.');
   const existente = sesiones.get(tenantId);
-  if (existente && ['conectado', 'iniciando', 'esperando_qr', 'reconectando'].includes(existente.estado)) {
+  if (existente && !deps._forzarReconexion && ['conectado', 'iniciando', 'esperando_qr'].includes(existente.estado)) {
     return { ok: true, tenantId, estado: existente.estado, qr: existente.qr || null };
   }
 
@@ -208,7 +208,8 @@ export async function iniciarSesionComercio(tenantId, deps = {}) {
       info.estado = code === DisconnectReason.loggedOut ? 'desconectado' : 'reconectando';
       info.actualizadoEn = new Date().toISOString();
       if (code !== DisconnectReason.loggedOut) {
-        setTimeout(() => { iniciarSesionComercio(tenantId, deps).catch(() => {}); }, 5000);
+        const delayMs = code === DisconnectReason.restartRequired ? 500 : 2000;
+        setTimeout(() => { iniciarSesionComercio(tenantId, { ...deps, _forzarReconexion: true }).catch(() => {}); }, delayMs);
       } else {
         sesiones.delete(tenantId);
         try { fs.rmSync(authDir, { recursive: true, force: true }); } catch {}
@@ -297,5 +298,6 @@ export function renderizarPaginaQrComercio(tenantId, info = {}) {
     : (svg
       ? `<p>Escanea este codigo QR desde WhatsApp en tu movil (Ajustes &gt; Dispositivos vinculados &gt; Vincular dispositivo):</p><div style="margin:20px auto;display:inline-block;padding:12px;background:#fff;border:1px solid #cbd5e1;border-radius:12px;">${svg}</div>`
       : `<p>Estado actual: <strong>${estado}</strong>. Esperando codigo QR (se actualiza automaticamente cada 5 segundos)...</p>`);
-  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${conectado ? '' : '<meta http-equiv="refresh" content="5">'}<title>Vincular WhatsApp - ${tidSeguro}</title></head><body style="font-family:system-ui,sans-serif;text-align:center;padding:36px 16px;background:#f8fafc;color:#0f172a;"><h2>Vincular WhatsApp (${tidSeguro})</h2>${cuerpo}</body></html>`;
+  const refreshSeg = svg ? 20 : 3;
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${conectado ? '' : `<meta http-equiv="refresh" content="${refreshSeg}">`}<title>Vincular WhatsApp - ${tidSeguro}</title></head><body style="font-family:system-ui,sans-serif;text-align:center;padding:36px 16px;background:#f8fafc;color:#0f172a;"><h2>Vincular WhatsApp (${tidSeguro})</h2>${cuerpo}</body></html>`;
 }

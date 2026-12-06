@@ -435,6 +435,11 @@ export function crearPuenteWhatsAppTenantsCompuesto({ esPropietario, quotaServic
     mcpRegistry: contenedorPorDefecto.mcpRegistry,
     qdrantSecondBrain: contenedorPorDefecto.qdrantSecondBrain,
     memoryRepository: p.memoryRepository,
+    businessProfileStore: p.businessProfileStore,
+    oauthTokenStore: p.oauthTokenStore,
+    oauthEncryptionKey: process.env.OAUTH_ENCRYPTION_KEY || process.env.MEMORY_ENCRYPTION_KEY || '',
+    googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+    publicUrlOAuth: process.env.DAVIS_PUBLIC_URL || '',
     esPropietario
   });
 }
