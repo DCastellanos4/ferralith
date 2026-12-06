@@ -7,6 +7,7 @@ import pino from 'pino';
 import qrcode from 'qrcode-terminal';
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 
 import { config } from './src/config/config.js';
@@ -552,18 +553,22 @@ export async function procesarMensajesEntrantes(sock, { messages, type }, deps =
               qdrantSecondBrain: contenedorCompartido.qdrantSecondBrain
             });
 
+            const basePublica = (process.env.DAVIS_PUBLIC_URL || process.env.PUBLIC_BASE_URL || '').replace(/\/+$/, '');
+            const qrSecret = process.env.OAUTH_STATE_SECRET || process.env.API_TOKEN || config.apiToken || '';
+            const sigQr = qrSecret ? crypto.createHmac('sha256', qrSecret).update('waqr:' + slug).digest('hex').slice(0, 24) : '';
+            const calUrl = basePublica ? `${basePublica}/oauth/google/start?tenantId=${encodeURIComponent(slug)}&servicio=calendar` : null;
+            const qrUrl = (basePublica && sigQr) ? `${basePublica}/whatsapp/qr?tenantId=${encodeURIComponent(slug)}&sig=${sigQr}` : null;
+            const bloqueEnlaces = (calUrl || qrUrl)
+              ? `\n\nPasos para conectar tu negocio:${calUrl ? `\n1. Conecta tu Google Calendar: ${calUrl}` : ''}${qrUrl ? `\n2. Vincula el WhatsApp de tu negocio (abre desde el PC y escanea el QR): ${qrUrl}` : ''}`
+              : '';
+
             const mensajeBienvenida = `Bienvenido a Ferralith, ${nombreOrg}.
 
-Tu cuenta y Second Brain privado han sido activados con exito.
+Tu cuenta privada ha sido activada con exito.
 - Identificador de cuenta: ${slug}
-- Plan: Demo (${prov.cuotaDiaria} tokens/dia)
-- Almacenamiento: Directorio y memoria vectorial aislados
+- Plan: Demo (${prov.cuotaDiaria} tokens/dia)${bloqueEnlaces}
 
-Ya puedes gestionar tus citas, notas y recordatorios en este chat de forma completamente privada.
-Prueba a decirme:
-- "Guarda una nota sobre mi primera reunion"
-- "Que citas tengo"
-- "Apunta un gasto de 25 euros en transporte"`;
+Ya puedes gestionar tus citas y configurar los servicios de tu negocio en este chat.`;
 
             await sock.sendMessage(remoteJid, { text: mensajeBienvenida }, { quoted: msg });
             console.log(`[WhatsApp Onboarding] Tenant "${slug}" (${nombreOrg}) registrado exitosamente para +${remitenteLimpio}.`);
