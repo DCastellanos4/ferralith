@@ -731,3 +731,23 @@
 {"ts":"2026-11-17T14:10:15.227Z","tipo":"comando","nombre":"consulta_jarvis","duracionMs":17,"detalle":null}
 {"ts":"2026-11-17T21:23:03.413Z","tipo":"comando","nombre":"consulta_jarvis","duracionMs":25,"detalle":null}
 {"ts":"2026-11-17T21:23:03.425Z","tipo":"comando","nombre":"consulta_jarvis","duracionMs":5,"detalle":null}
+{"ts":"2026-11-29T11:00:48.567Z","tipo":"comando","nombre":"consulta_jarvis","duracionMs":136,"detalle":null}
+{"ts":"2026-11-29T11:00:48.672Z","tipo":"comando","nombre":"consulta_jarvis","duracionMs":69,"detalle":null}
+{"ts":"2026-11-29T11:00:48.763Z","tipo":"comando","nombre":"consulta_jarvis","duracionMs":36,"detalle":null}
+{"ts":"2026-11-29T11:00:48.871Z","tipo":"error","nombre":"consulta_jarvis","duracionMs":8,"detalle":"fallo simulado del proveedor"}
+{"ts":"2026-11-29T11:00:48.880Z","tipo":"comando","nombre":"consulta_jarvis","duracionMs":5,"detalle":null}
+{"ts":"2026-12-02T15:54:54.825Z","tipo":"comando","nombre":"consulta_jarvis","duracionMs":110,"detalle":null}
+{"ts":"2026-12-02T15:54:54.851Z","tipo":"comando","nombre":"consulta_jarvis","duracionMs":17,"detalle":null}
+{"ts":"2026-12-02T15:54:54.896Z","tipo":"comando","nombre":"consulta_jarvis","duracionMs":37,"detalle":null}
+{"ts":"2026-12-02T15:54:54.911Z","tipo":"error","nombre":"consulta_jarvis","duracionMs":3,"detalle":"fallo simulado del proveedor"}
+{"ts":"2026-12-02T15:54:54.917Z","tipo":"comando","nombre":"consulta_jarvis","duracionMs":3,"detalle":null}
+{"ts":"2026-12-02T15:55:26.027Z","tipo":"comando","nombre":"consulta_jarvis","duracionMs":80,"detalle":null}
+{"ts":"2026-12-02T15:55:26.050Z","tipo":"comando","nombre":"consulta_jarvis","duracionMs":16,"detalle":null}
+{"ts":"2026-12-02T15:55:26.099Z","tipo":"comando","nombre":"consulta_jarvis","duracionMs":39,"detalle":null}
+{"ts":"2026-12-02T15:55:26.108Z","tipo":"error","nombre":"consulta_jarvis","duracionMs":2,"detalle":"fallo simulado del proveedor"}
+{"ts":"2026-12-02T15:55:26.112Z","tipo":"comando","nombre":"consulta_jarvis","duracionMs":2,"detalle":null}
+{"ts":"2026-12-02T15:59:48.864Z","tipo":"comando","nombre":"consulta_jarvis","duracionMs":66,"detalle":null}
+{"ts":"2026-12-02T15:59:48.889Z","tipo":"comando","nombre":"consulta_jarvis","duracionMs":19,"detalle":null}
+{"ts":"2026-12-02T15:59:48.934Z","tipo":"comando","nombre":"consulta_jarvis","duracionMs":37,"detalle":null}
+{"ts":"2026-12-02T15:59:48.941Z","tipo":"error","nombre":"consulta_jarvis","duracionMs":2,"detalle":"fallo simulado del proveedor"}
+{"ts":"2026-12-02T15:59:48.944Z","tipo":"comando","nombre":"consulta_jarvis","duracionMs":1,"detalle":null}
