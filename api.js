@@ -85,6 +85,20 @@ function permitirOAuthPorIp(req) {
   return true;
 }
 
+async function consultarControlWhatsapp(ruta, method = 'GET') {
+  const port = Number(process.env.WA_TENANT_CONTROL_PORT || 3002);
+  try {
+    const resp = await fetch(`http://127.0.0.1:${port}${ruta}`, {
+      method,
+      signal: AbortSignal.timeout(2500)
+    });
+    if (!resp.ok) return null;
+    return await resp.json();
+  } catch {
+    return null;
+  }
+}
+
 function compararTokenSeguro(recibido, esperado) {
   if (typeof recibido !== 'string' || typeof esperado !== 'string' || !esperado) return false;
   const bufA = Buffer.from(recibido, 'utf8');
@@ -157,19 +171,22 @@ export async function handleApiRequest(req, res) {
       res.end('Enlace QR no valido o caducado.');
       return;
     }
-    let estadoInfo = obtenerEstadoSesionComercio(tidQr);
-    if (estadoInfo.estado === 'inactiva' || estadoInfo.estado === 'desconectado') {
-      try {
-        estadoInfo = await iniciarSesionComercio(tidQr, {
-          tenantRepository: contenedorCompartido.persistencia?.tenantRepository,
-          controlUso: contenedorCompartido.quotaService,
-          oauthTokenStore: contenedorCompartido.persistencia?.oauthTokenStore,
-          businessProfileStore: contenedorCompartido.persistencia?.businessProfileStore,
-          oauthEncryptionKey: process.env.OAUTH_ENCRYPTION_KEY || process.env.MEMORY_ENCRYPTION_KEY || '',
-          googleClientId: process.env.GOOGLE_CLIENT_ID || '',
-          publicUrlOAuth: process.env.DAVIS_PUBLIC_URL || ''
-        });
-      } catch {}
+    let estadoInfo = await consultarControlWhatsapp(`/internal/whatsapp/qr?tenantId=${encodeURIComponent(tidQr)}`);
+    if (!estadoInfo) {
+      estadoInfo = obtenerEstadoSesionComercio(tidQr);
+      if (estadoInfo.estado === 'inactiva' || estadoInfo.estado === 'desconectado') {
+        try {
+          estadoInfo = await iniciarSesionComercio(tidQr, {
+            tenantRepository: contenedorCompartido.persistencia?.tenantRepository,
+            controlUso: contenedorCompartido.quotaService,
+            oauthTokenStore: contenedorCompartido.persistencia?.oauthTokenStore,
+            businessProfileStore: contenedorCompartido.persistencia?.businessProfileStore,
+            oauthEncryptionKey: process.env.OAUTH_ENCRYPTION_KEY || process.env.MEMORY_ENCRYPTION_KEY || '',
+            googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+            publicUrlOAuth: process.env.DAVIS_PUBLIC_URL || ''
+          });
+        } catch {}
+      }
     }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(renderizarPaginaQrComercio(tidQr, estadoInfo));
@@ -583,7 +600,8 @@ export async function handleApiRequest(req, res) {
     };
     if (req.method === 'POST' && accionWa === 'connect') {
       try {
-        const estado = await iniciarSesionComercio(tidWa, depsComercio);
+        const estado = (await consultarControlWhatsapp(`/internal/whatsapp/connect?tenantId=${encodeURIComponent(tidWa)}`, 'POST'))
+          || await iniciarSesionComercio(tidWa, depsComercio);
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(estado));
       } catch (errWa) {
@@ -593,14 +611,17 @@ export async function handleApiRequest(req, res) {
       return;
     }
     if (req.method === 'GET' && accionWa === 'qr') {
-      let estadoInfo = obtenerEstadoSesionComercio(tidWa);
+      let estadoInfo = await consultarControlWhatsapp(`/internal/whatsapp/qr?tenantId=${encodeURIComponent(tidWa)}`);
       const quiereHtml = url.searchParams.get('format') === 'html' || (req.headers.accept || '').includes('text/html');
-      if (quiereHtml) {
-        if (estadoInfo.estado === 'inactiva' || estadoInfo.estado === 'desconectado') {
+      if (!estadoInfo) {
+        estadoInfo = obtenerEstadoSesionComercio(tidWa);
+        if (quiereHtml && (estadoInfo.estado === 'inactiva' || estadoInfo.estado === 'desconectado')) {
           try {
             estadoInfo = await iniciarSesionComercio(tidWa, depsComercio);
           } catch { /* mostrar estado actual si falla el arranque */ }
         }
+      }
+      if (quiereHtml) {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         res.end(renderizarPaginaQrComercio(tidWa, estadoInfo));
         return;
@@ -614,7 +635,8 @@ export async function handleApiRequest(req, res) {
       return;
     }
     if (req.method === 'DELETE' && accionWa === 'session') {
-      const rClose = await cerrarSesionComercio(tidWa);
+      const rClose = (await consultarControlWhatsapp(`/internal/whatsapp/session?tenantId=${encodeURIComponent(tidWa)}`, 'DELETE'))
+        || await cerrarSesionComercio(tidWa);
       res.writeHead(rClose.ok ? 200 : 404, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(rClose));
       return;

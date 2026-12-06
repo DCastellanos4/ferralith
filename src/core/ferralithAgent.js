@@ -48,7 +48,7 @@ import { NOMBRE_DESCUBRIR, HERRAMIENTA_DESCUBRIR, buscarEsquemas, buscarEsquemas
 import { clasificarIntencionConModelo, seleccionarDominiosConModelo, comprobarYAvisarSalud, UMBRAL_CONFIANZA } from './intentRouterService.js';
 import { puedeEjecutarHerramienta } from '../services/rbacService.js';
 import { tenantsHabilitados, aislarOpcionesTenant } from './tenancy.js';
-import { obtenerFichaComercio } from '../services/businessProfileService.js';
+import { obtenerFichaComercio, formatearFichaParaPrompt } from '../services/businessProfileService.js';
 import { verificarLimiteClienteFinal, construirPromptMarcaBlanca, sanitizarSalidaMarcaBlanca } from './whiteLabelReception.js';
 import { DATA_DIR as DATA_DIR_TENANCY } from '../config/paths.js';
 import { medirUso } from '../services/usageLedgerService.js';
@@ -1644,12 +1644,18 @@ async function consultarFerralithInterna(mensajeUsuario, historial = [], opcione
     }
   }
 
+  const esTenant = Boolean(opciones.tenantId && opciones.tenantId !== 'propietario');
+  const HERRAMIENTAS_COMERCIO_PERMITIDAS = new Set([
+    'configurar_ficha_comercio', 'consultar_ficha_comercio', 'conectar_google',
+    'listar_calendarios', 'consultar_eventos', 'buscar_huecos_libres', 'crear_evento', 'modificar_evento', 'cancelar_evento',
+    'consultar_cuota_tenant', 'solicitar_upgrade_tenant'
+  ]);
   const usarRouterLlmPrincipal = opciones.routerLlmPrincipal !== undefined
     ? Boolean(opciones.routerLlmPrincipal)
-    : (typeof opciones.chatCompletion !== 'function' && process.env.DAVIS_ROUTER_LLM_FIRST !== '0');
+    : (typeof opciones.chatCompletion !== 'function' && (esTenant || process.env.DAVIS_ROUTER_LLM_FIRST !== '0'));
 
-  if (analisis.safetyNet || (usarRouterLlmPrincipal && !analisis.esChitChat && !analisis.intenciones.includes('generativo'))) {
-    const viaSpan = analisis.safetyNet ? 'safety_net' : 'llm_primary';
+  if ((esTenant && typeof opciones.chatCompletion !== 'function') || analisis.safetyNet || (usarRouterLlmPrincipal && !analisis.esChitChat && !analisis.intenciones.includes('generativo'))) {
+    const viaSpan = esTenant ? 'tenant_llm' : (analisis.safetyNet ? 'safety_net' : 'llm_primary');
     const clasificacion = await conSpan('clasificacion', { via: viaSpan }, () => clasificarIntencionConModelo(mensajeUsuario, { ...opciones, chatCompletion: chatImpl }));
     // Vigilancia de salud del clasificador: aviso acotado (1/24h) si la
     // tasa de fallo reciente es alta. No bloquea la respuesta.
@@ -1664,6 +1670,9 @@ async function consultarFerralithInterna(mensajeUsuario, historial = [], opcione
       traza.via = 'clasificador';
       traza.clasificacion = { intencion: clasificacion.intencion, intenciones: analisis.intenciones, confianza: clasificacion.confianza };
       console.log(`[RouterModelo] Intencion clasificada por modelo (${viaSpan}): ${analisis.intenciones.join(', ')} (confianza ${clasificacion.confianza}, origen ${clasificacion.origen}).`);
+    } else if (esTenant) {
+      herramientasActivas = herramientasFerralith.filter(h => HERRAMIENTAS_COMERCIO_PERMITIDAS.has(h.function.name));
+      traza.via = 'comercio_acotado';
     } else if (clasificacion && analisis.safetyNet) {
       herramientasActivas = [];
       traza.via = 'desambiguacion';
@@ -1699,6 +1708,9 @@ async function consultarFerralithInterna(mensajeUsuario, historial = [], opcione
   if (resolucion.directiva) directivaDesambiguacion = resolucion.directiva;
 
   herramientasActivas = limitarHerramientasParaProveedor(herramientasActivas);
+  if (esTenant) {
+    herramientasActivas = herramientasActivas.filter(h => HERRAMIENTAS_COMERCIO_PERMITIDAS.has(h.function.name));
+  }
 
   // Enrutamiento y scoping especializado (Coder, Ops, Personal, General)
   const enrutamientoEspecialista = enrutarYFiltrarHerramientas(
@@ -1746,11 +1758,17 @@ async function consultarFerralithInterna(mensajeUsuario, historial = [], opcione
   if (aplicarProgresivas) {
     herramientasActivas = prepararHerramientasProgresivas(herramientasActivas, mensajeUsuario);
     herramientasActivas = limitarHerramientasParaProveedor(herramientasActivas);
+  if (esTenant) {
+    herramientasActivas = herramientasActivas.filter(h => HERRAMIENTAS_COMERCIO_PERMITIDAS.has(h.function.name));
+  }
     if (descubrimientoActivo) {
       herramientasActivas.push(HERRAMIENTA_DESCUBRIR);
     }
   } else {
     herramientasActivas = limitarHerramientasParaProveedor(herramientasActivas);
+  if (esTenant) {
+    herramientasActivas = herramientasActivas.filter(h => HERRAMIENTAS_COMERCIO_PERMITIDAS.has(h.function.name));
+  }
   }
   if (!traza.via) traza.via = analisis.esChitChat ? 'conversacion' : 'regex';
   traza.herramientasOfrecidas = herramientasActivas.length;

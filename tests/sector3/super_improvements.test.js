@@ -99,7 +99,7 @@ test('3. Briefing Matutino: programado a las 06:55 y genera informe estructurado
 
   const briefing = await generarBriefingCompleto('Madrid');
   assert.ok(typeof briefing === 'string');
-  assert.match(briefing, /INFORME TACTICO MATUTINO D\.A\.V\.I\.S\. \(06:55\)/);
+  assert.match(briefing, /INFORME TACTICO MATUTINO (?:D\.A\.V\.I\.S\.|FERRALITH) \(06:55\)/);
   assert.match(briefing, /METEOROLOGIA/);
   assert.match(briefing, /AGENDA Y CITAS DEL DIA/);
   assert.match(briefing, /TRANSPORTE Y LOGISTICA/);

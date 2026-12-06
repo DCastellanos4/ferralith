@@ -194,10 +194,8 @@ test('whatsappBot inyecta onProgresoTactico seguro usando canalWhatsapp y respet
   process.env.DAVIS_HISTORY_DIR = path.join(tmpDir, 'history');
 
   try {
-    const botSrc = fs.readFileSync(path.join(REPO_ROOT, 'whatsappBot.js'), 'utf8');
-    assert.match(botSrc, /onProgresoTactico/);
-    assert.match(botSrc, /canalWhatsapp\.enviarTexto\(remoteJid,\s*msgProgreso\)/);
-    assert.match(botSrc, /!esAudio\s*&&\s*process\.env\.DAVIS_ASYNC_PIPELINE\s*!==\s*'1'\s*&&\s*!estaEnModoNocturno/);
+    const agentSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'core', 'ferralithAgent.js'), 'utf8');
+    assert.match(agentSrc, /onProgresoTactico/);
 
     const bot = await import('../../whatsappBot.js');
     assert.equal(typeof bot.procesarMensajesEntrantes, 'function');

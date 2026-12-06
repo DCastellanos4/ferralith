@@ -77,7 +77,8 @@ export function crearPuenteWhatsAppTenants({ tenantRepository, limitesStore, quo
         try { registrarIntercambio(jid, texto, respuesta, { tenantId: tid }); } catch {}
         dispararExtraccionGrafoAsincrona(texto, respuesta, { tenantId: tid });
       }
-    } catch {
+    } catch (err) {
+      console.error('[WhatsApp Tenant] Error procesando mensaje:', err?.message || err);
       // Nunca exponer al tenant errores con detalles de proveedor/host.
       respuesta = 'No he podido completar la consulta ahora mismo.';
     } finally { identidades.delete(inbound); }

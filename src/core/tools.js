@@ -2132,8 +2132,7 @@ export const herramientasFerralith = [
           horaFinLaboral: { type: 'integer', description: 'Hora de cierre (0-23, por defecto 20).' },
           servicios: { type: 'string', description: 'Lista de servicios separados por coma o JSON (ej. Corte 30min 15EUR, Barba 20min 10EUR).' },
           instruccionesExtra: { type: 'string', description: 'Reglas o indicaciones particulares del negocio.' }
-        },
-        required: ['nombreComercio']
+        }
       }
     }
   },

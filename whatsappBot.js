@@ -7,6 +7,7 @@ import pino from 'pino';
 import qrcode from 'qrcode-terminal';
 import path from 'path';
 import fs from 'fs';
+import http from 'http';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 
@@ -29,7 +30,12 @@ import {
   ejecutarWatchdogsSector2,
   inicializarServiciosProactivos as inicializarServiciosProactivosCore
 } from './src/adapters/inbound/whatsapp/proactiveMonitors.js';
-import { iniciarSesionesComerciosExistentes } from './src/adapters/inbound/whatsapp/whatsappSessionManager.js';
+import {
+  iniciarSesionesComerciosExistentes,
+  iniciarSesionComercio,
+  obtenerEstadoSesionComercio,
+  cerrarSesionComercio
+} from './src/adapters/inbound/whatsapp/whatsappSessionManager.js';
 import { procesarMediaEntrante } from './src/adapters/inbound/whatsapp/mediaProcessor.js';
 import { crearWhatsAppChannelAdapter } from './src/adapters/outbound/channels/whatsappChannelAdapter.js';
 import { normalizarMarkdownWhatsApp, limpiarTextoParaVoz } from './src/services/textFormatService.js';
@@ -326,7 +332,7 @@ export async function iniciarWhatsApp() {
         contenedorCompartido.registrarCanalEntrega('whatsapp',crearCanalFinalWhatsapp({sock,normalizar:normalizarMarkdownWhatsApp,sintetizar:synthesizeSpeech,enviarVoz:sendVoiceNote,registrarIntercambio,condensar:(jid)=>programarCondensacionSiNecesario(jid,{chatCompletion:chatCompletionPorDefecto}),detenerEscribiendo:(dest)=>detenerEscribiendo(sock,dest)}));
       }
       console.log('\n======================================================');
-      console.log('D.A.V.I.S. CONECTADO Y EN LINEA');
+      console.log('FERRALITH CONECTADO Y EN LINEA');
       console.log(`Copiloto táctico de David: +${NUMERO_BOT_SIMYO}`);
       console.log(`Usuario autorizado: David (+${NUMERO_DAVID_AUTORIZADO})`);
       console.log(`LID reconocido de David: ${LID_DAVID_CONOCIDO}@lid`);
@@ -345,6 +351,59 @@ export async function iniciarWhatsApp() {
       }).catch((err) => {
         console.error('[WhatsApp Tenants] Error rehidratando sesiones:', err.message);
       });
+
+      if (!globalThis.__waTenantControlServer) {
+        const ctrlPort = Number(process.env.WA_TENANT_CONTROL_PORT || 3002);
+        const depsComercioCtrl = {
+          dataDir: DATA_DIR,
+          tenantRepository: contenedorCompartido.persistencia?.tenantRepository,
+          controlUso: contenedorCompartido.quotaService,
+          oauthTokenStore: contenedorCompartido.persistencia?.oauthTokenStore,
+          businessProfileStore: contenedorCompartido.persistencia?.businessProfileStore,
+          oauthEncryptionKey: process.env.OAUTH_ENCRYPTION_KEY || process.env.MEMORY_ENCRYPTION_KEY || '',
+          googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+          publicUrlOAuth: process.env.DAVIS_PUBLIC_URL || ''
+        };
+        globalThis.__waTenantControlServer = http.createServer(async (req, res) => {
+          try {
+            const u = new URL(req.url, 'http://127.0.0.1');
+            const tid = u.searchParams.get('tenantId') || '';
+            if (!tid || tid === 'propietario') {
+              res.writeHead(400, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ ok: false, error: 'tenantId invalido.' }));
+              return;
+            }
+            if (req.method === 'GET' && u.pathname === '/internal/whatsapp/qr') {
+              let est = obtenerEstadoSesionComercio(tid);
+              if (est.estado === 'inactiva' || est.estado === 'desconectado') {
+                est = await iniciarSesionComercio(tid, depsComercioCtrl);
+              }
+              res.writeHead(200, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify(est));
+              return;
+            }
+            if (req.method === 'POST' && u.pathname === '/internal/whatsapp/connect') {
+              const est = await iniciarSesionComercio(tid, depsComercioCtrl);
+              res.writeHead(200, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify(est));
+              return;
+            }
+            if (req.method === 'DELETE' && u.pathname === '/internal/whatsapp/session') {
+              const rClose = await cerrarSesionComercio(tid);
+              res.writeHead(rClose.ok ? 200 : 404, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify(rClose));
+              return;
+            }
+            res.writeHead(404); res.end();
+          } catch (errCtrl) {
+            res.writeHead(500, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ ok: false, error: errCtrl.message }));
+          }
+        });
+        globalThis.__waTenantControlServer.listen(ctrlPort, '127.0.0.1', () => {
+          console.log(`[WhatsApp Tenants] Control loopback en 127.0.0.1:${ctrlPort}`);
+        }).on('error', () => {});
+      }
     }
   });
 
