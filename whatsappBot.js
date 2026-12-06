@@ -11,6 +11,8 @@ import { fileURLToPath } from 'url';
 
 import { config } from './src/config/config.js';
 import { DATA_DIR } from './src/config/paths.js';
+import { tenantsHabilitados } from './src/core/tenancy.js';
+import { provisionarTenant } from './src/services/tenantProvisioningService.js';
 import { handleOutreachLeadReply, markOutreachPromoVideoSent, PROMO_VIDEO_CAPTION } from './src/services/outreachReplyService.js';
 // El bot (capa de canal) ya no importa el cerebro: traduce cada mensaje de
 // Baileys al puerto de entrada InboundMessage y lo entrega al procesador
@@ -525,6 +527,10 @@ export async function procesarMensajesEntrantes(sock, { messages, type }, deps =
 
           try {
             const p = contenedorCompartido.persistencia;
+            if (p?.tenantRepository?.identidadRegistrada?.('whatsapp', remoteJid) || p?.tenantRepository?.obtener?.(slug)) {
+              await sock.sendMessage(remoteJid, { text: 'Tu cuenta ya esta registrada. Puedes escribirme directamente.' }, { quoted: msg });
+              continue;
+            }
             const prov = await provisionarTenant({
               id: slug,
               nombre: nombreOrg,

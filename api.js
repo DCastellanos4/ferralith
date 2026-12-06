@@ -129,7 +129,14 @@ export async function handleApiRequest(req, res) {
     return;
   }
 
-  const url = new URL(req.url, `http://${req.headers.host}`);
+  let url;
+  try {
+    url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: false, error: 'URL o cabecera Host invalida.' }));
+    return;
+  }
 
   // Metricas Prometheus: SOLO localhost (Prometheus convive en el VPS).
   if (req.method === 'GET' && url.pathname === '/metrics') {
@@ -216,11 +223,6 @@ export async function handleApiRequest(req, res) {
   // Endpoint de Webhook de GitHub Actions (CI/CD)
   if (req.method === 'POST' && url.pathname === '/api/webhook/github') {
     try {
-      const chunks = [];
-      for await (const chunk of req) {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-      }
-      const rawBody = Buffer.concat(chunks);
       const signatureHeader = req.headers['x-hub-signature-256'] || '';
       const secret = process.env.GITHUB_WEBHOOK_SECRET || config.githubWebhookSecret || '';
       if (!secret) {
@@ -228,6 +230,22 @@ export async function handleApiRequest(req, res) {
         res.end(JSON.stringify({ ok: false, error: 'Webhook no configurado: falta GITHUB_WEBHOOK_SECRET en el entorno.' }));
         return;
       }
+
+      const chunks = [];
+      let totalBytes = 0;
+      const MAX_WEBHOOK_BYTES = 1024 * 1024;
+      for await (const chunk of req) {
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        totalBytes += buf.length;
+        if (totalBytes > MAX_WEBHOOK_BYTES) {
+          req.destroy();
+          res.writeHead(413, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: 'Payload demasiado grande.' }));
+          return;
+        }
+        chunks.push(buf);
+      }
+      const rawBody = Buffer.concat(chunks);
 
       const isValid = verifySignature(rawBody, signatureHeader, secret);
       if (!isValid) {

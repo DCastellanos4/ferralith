@@ -11,9 +11,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import cron from 'node-cron';
+import { DATA_DIR } from '../config/paths.js';
 import { createEncryptedBackup, listBackups } from '../system/backupService.js';
 
-export const RUTA_BACKUP_NOCTURNO_DEFECTO = process.env.DAVIS_BACKUP_DESTINO || 'D:\\Documentos\\DAVIS BACKUPS';
+export const RUTA_BACKUP_NOCTURNO_DEFECTO = process.env.DAVIS_BACKUP_DESTINO || path.join(DATA_DIR, 'backups');
 export const CRON_BACKUP_NOCTURNO_DEFECTO = process.env.DAVIS_BACKUP_CRON || '0 3 * * *';
 export const TIMEZONE_DEFECTO = 'Europe/Madrid';
 
@@ -43,8 +44,10 @@ export async function ejecutarBackupNocturno(opciones = {}, deps = {}) {
   // 2. Creacion del nuevo backup cifrado
   const passphraseEfectiva = opciones.passphrase ||
                              process.env.BACKUP_PASSPHRASE ||
-                             process.env.DAVIS_BACKUP_PASSPHRASE ||
-                             'davis_secure_backup_default_key';
+                             process.env.DAVIS_BACKUP_PASSPHRASE;
+  if (!passphraseEfectiva) {
+    throw new Error('Falta BACKUP_PASSPHRASE o DAVIS_BACKUP_PASSPHRASE para cifrar el backup.');
+  }
 
   const resultado = await createEncryptedBackup({
     ...opciones,

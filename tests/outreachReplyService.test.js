@@ -28,6 +28,11 @@ test('classifyOutreachLeadReply distingue interes, negativa y autorrespuesta', (
     isAutoReply: false,
     isInterested: false,
   });
+  assert.deepEqual(classifyOutreachLeadReply('Hola, ahora no me interesa, ¿me dais de baja?'), {
+    isRejected: true,
+    isAutoReply: false,
+    isInterested: false,
+  });
   assert.deepEqual(classifyOutreachLeadReply('Mensaje automático: estamos fuera de oficina hasta el lunes.'), {
     isRejected: false,
     isAutoReply: true,

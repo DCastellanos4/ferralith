@@ -1428,7 +1428,10 @@ async function consultarFerralithInterna(mensajeUsuario, historial = [], opcione
           } catch { argsTool = {}; }
           resTool = await ejecutarHerramientaFerralith(fn, argsTool, opciones);
         }
-        msgsCliente.push({ role: 'tool', content: String(resTool || ''), tool_call_id: tc.id });
+        const textoTool = typeof resTool === 'string'
+          ? resTool
+          : (resTool?.texto ?? JSON.stringify(resTool ?? ''));
+        msgsCliente.push({ role: 'tool', content: textoTool, tool_call_id: tc.id });
       }
       respCF = await chatImpl({
         messages: msgsCliente,

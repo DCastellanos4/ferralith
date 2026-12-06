@@ -162,7 +162,7 @@ export function crearSqliteReminderStore(db) {
   const ins = db.prepare('INSERT INTO recordatorios (id, tenant_id, chat_id, mensaje, fecha_objetivo, recurrencia, estado, creado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
   const selPend = db.prepare('SELECT id, chat_id, mensaje, fecha_objetivo, recurrencia, estado, creado_en FROM recordatorios WHERE tenant_id = ? AND estado = ? ORDER BY fecha_objetivo ASC');
   const selTodos = db.prepare('SELECT id, chat_id, mensaje, fecha_objetivo, recurrencia, estado, creado_en FROM recordatorios WHERE tenant_id = ? ORDER BY fecha_objetivo ASC');
-  const updEstado = db.prepare('UPDATE recordatorios SET estado = ? WHERE tenant_id = ? AND (id = ? OR LOWER(mensaje) LIKE ?)');
+  const updEstado = db.prepare("UPDATE recordatorios SET estado = ? WHERE tenant_id = ? AND estado = 'pendiente' AND (id = ? OR LOWER(mensaje) LIKE ?)");
   const updTodos = db.prepare('UPDATE recordatorios SET estado = ? WHERE tenant_id = ? AND estado = ?');
   const del = db.prepare('DELETE FROM recordatorios WHERE tenant_id = ? AND id = ?');
 
@@ -180,7 +180,9 @@ export function crearSqliteReminderStore(db) {
     },
     actualizarEstado(id, nuevoEstado, tenantId = TENANT_PROPIETARIO) {
       afirmarTenantId(tenantId);
-      const info = updEstado.run(nuevoEstado, tenantId, id, `%${String(id || '').toLowerCase()}%`);
+      const criterio = String(id || '').trim();
+      if (!criterio) return { ok: false };
+      const info = updEstado.run(nuevoEstado, tenantId, criterio, `%${criterio.toLowerCase()}%`);
       return { ok: info.changes > 0 };
     },
     cancelar(criterio, tenantId = TENANT_PROPIETARIO) {
@@ -388,19 +390,32 @@ export function crearSqliteScheduledMessageStore(db) {
       db.exec('ALTER TABLE mensajes_programados ADD COLUMN whatsapp_id TEXT');
       db.exec('CREATE INDEX IF NOT EXISTS idx_mensajes_prog_whatsapp_id ON mensajes_programados(whatsapp_id)');
     }
+    if (!cols.some((c) => c.name === 'intentos')) {
+      db.exec('ALTER TABLE mensajes_programados ADD COLUMN intentos INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!cols.some((c) => c.name === 'enviado_en')) {
+      db.exec('ALTER TABLE mensajes_programados ADD COLUMN enviado_en TEXT');
+    }
+    if (!cols.some((c) => c.name === 'ultimo_error')) {
+      db.exec('ALTER TABLE mensajes_programados ADD COLUMN ultimo_error TEXT');
+    }
   } catch {}
 
   const ins = db.prepare(`
-    INSERT INTO mensajes_programados (id, tenant_id, jid, mensaje, fecha_envio, estado, whatsapp_id, creado_en)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO mensajes_programados (id, tenant_id, jid, mensaje, fecha_envio, estado, whatsapp_id, intentos, enviado_en, ultimo_error, creado_en)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       jid = excluded.jid,
       mensaje = excluded.mensaje,
       fecha_envio = excluded.fecha_envio,
       estado = excluded.estado,
-      whatsapp_id = COALESCE(excluded.whatsapp_id, mensajes_programados.whatsapp_id)
+      whatsapp_id = COALESCE(excluded.whatsapp_id, mensajes_programados.whatsapp_id),
+      intentos = excluded.intentos,
+      enviado_en = COALESCE(excluded.enviado_en, mensajes_programados.enviado_en),
+      ultimo_error = excluded.ultimo_error
   `);
-  const selPend = db.prepare("SELECT id, tenant_id, jid, mensaje, fecha_envio, estado, whatsapp_id, creado_en FROM mensajes_programados WHERE tenant_id = ? AND estado IN ('pendiente', 'programado') ORDER BY fecha_envio ASC");
+  const selPend = db.prepare("SELECT id, tenant_id, jid, mensaje, fecha_envio, estado, whatsapp_id, intentos, enviado_en, ultimo_error, creado_en FROM mensajes_programados WHERE tenant_id = ? AND estado IN ('pendiente', 'programado') ORDER BY fecha_envio ASC");
+  const selEnvSinAcuse = db.prepare("SELECT id, tenant_id, jid, mensaje, fecha_envio, estado, whatsapp_id, intentos, enviado_en, ultimo_error, creado_en FROM mensajes_programados WHERE tenant_id = ? AND estado = 'enviado' AND enviado_en IS NOT NULL ORDER BY fecha_envio ASC");
   const upd = db.prepare('UPDATE mensajes_programados SET estado = ? WHERE tenant_id = ? AND id = ?');
   const del = db.prepare('DELETE FROM mensajes_programados WHERE tenant_id = ? AND id = ?');
   const updWaId = db.prepare('UPDATE mensajes_programados SET whatsapp_id = ? WHERE id = ?');
@@ -410,16 +425,20 @@ export function crearSqliteScheduledMessageStore(db) {
   const selTodos = db.prepare('SELECT id, tenant_id, jid, mensaje, fecha_envio, estado, whatsapp_id, creado_en FROM mensajes_programados ORDER BY fecha_envio ASC');
 
   return Object.freeze({
-    guardar({ id, jid, mensaje, fechaEnvio, estado = 'pendiente', whatsappId = null }, tenantId = TENANT_PROPIETARIO) {
+    guardar({ id, jid, mensaje, fechaEnvio, estado = 'pendiente', whatsappId = null, intentos = 0, enviadoEn = null, ultimoError = null }, tenantId = TENANT_PROPIETARIO) {
       afirmarTenantId(tenantId);
       const mid = id || `msg_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
       const ahora = new Date().toISOString();
-      ins.run(mid, tenantId, String(jid || ''), String(mensaje || ''), String(fechaEnvio || ''), String(estado || 'pendiente'), whatsappId ? String(whatsappId) : null, ahora);
-      return { id: mid, jid, mensaje, fechaEnvio, estado: estado || 'pendiente', whatsappId: whatsappId || null, creado_en: ahora };
+      ins.run(mid, tenantId, String(jid || ''), String(mensaje || ''), String(fechaEnvio || ''), String(estado || 'pendiente'), whatsappId ? String(whatsappId) : null, Number(intentos || 0), enviadoEn ? String(enviadoEn) : null, ultimoError ? String(ultimoError) : null, ahora);
+      return { id: mid, jid, mensaje, fechaEnvio, estado: estado || 'pendiente', whatsappId: whatsappId || null, intentos: Number(intentos || 0), enviadoEn: enviadoEn || null, ultimoError: ultimoError || null, creado_en: ahora };
     },
     listarPendientes(tenantId = TENANT_PROPIETARIO) {
       afirmarTenantId(tenantId);
       return selPend.all(tenantId);
+    },
+    listarEnviadosSinAcuse(tenantId = TENANT_PROPIETARIO) {
+      afirmarTenantId(tenantId);
+      return selEnvSinAcuse.all(tenantId);
     },
     actualizarEstado(id, nuevoEstado, tenantId = TENANT_PROPIETARIO) {
       if (tenantId) afirmarTenantId(tenantId);

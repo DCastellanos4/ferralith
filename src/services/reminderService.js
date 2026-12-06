@@ -214,7 +214,7 @@ export function crearRecordatorio({ mensaje, minutosEnElFuturo = null, hora = nu
 
   const store = storeDe(deps);
   if (store) {
-    store.crear({ id, chatId: deps.chatId || '', mensaje: nuevo.mensaje, fechaObjetivo: fechaObjetivo.toISOString() }, deps.tenantId);
+    store.crear({ id, chatId: deps.chatId || '', mensaje: nuevo.mensaje, fechaObjetivo: fechaObjetivo.toISOString(), recurrencia: nuevo.recurrencia }, deps.tenantId);
     console.log(`[Recordatorio Guardado SQLite] "${nuevo.mensaje}" programado para el ${nuevo.fechaHoraLocal}`);
     return { ok: true, recordatorio: nuevo };
   }
@@ -340,6 +340,18 @@ export async function despacharRecordatoriosPendientes(deps = {}) {
             await callbackNotificacionGlobal(rAdaptado, alertaTexto);
           } catch (err) {
             console.error('Error enviando notificación WhatsApp:', err.message);
+          }
+        }
+
+        if (r.recurrencia && RECURRENCIAS_VALIDAS.includes(r.recurrencia)) {
+          const siguienteFecha = calcularSiguienteOcurrencia(ts, r.recurrencia, ahora);
+          if (siguienteFecha) {
+            store.crear({
+              chatId: r.chat_id || '',
+              mensaje: r.mensaje,
+              fechaObjetivo: siguienteFecha.toISOString(),
+              recurrencia: r.recurrencia
+            }, deps.tenantId);
           }
         }
       }

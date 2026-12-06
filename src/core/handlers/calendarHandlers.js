@@ -16,18 +16,20 @@ import { obtenerRefreshTokenTenant, generarEnlaceGoogleOAuth, estadoConexionGoog
 import { guardarFichaComercio, obtenerFichaComercio, formatearFichaParaPrompt } from '../../services/businessProfileService.js';
 
 export function depsCalendarioDe(opciones = {}, args = {}) {
+  const esTenantExterno = Boolean(opciones.tenantId && opciones.tenantId !== 'propietario');
   let refreshToken = opciones.googleCalendarRefreshToken;
   if (refreshToken === undefined && opciones.tenantId) {
-    refreshToken = obtenerRefreshTokenTenant(
+    const tokenTenant = obtenerRefreshTokenTenant(
       { tenantId: opciones.tenantId, provider: PROVIDERS_GOOGLE.calendar },
       { store: opciones.oauthTokenStore, dataDir: opciones.dataDirOAuth, encryptionKey: opciones.oauthEncryptionKey }
-    ) || undefined;
+    );
+    refreshToken = tokenTenant || (esTenantExterno ? null : undefined);
   }
   return {
-    apiKey: opciones.googleCalendarApiKey,
-    accessToken: opciones.googleCalendarToken,
+    apiKey: opciones.googleCalendarApiKey ?? (esTenantExterno ? null : undefined),
+    accessToken: opciones.googleCalendarToken ?? (esTenantExterno ? null : undefined),
     refreshToken,
-    calendarId: args.calendarId || opciones.googleCalendarId,
+    calendarId: args.calendarId || opciones.googleCalendarId || (esTenantExterno ? 'primary' : undefined),
     fetchFn: opciones.fetchFnCalendar
   };
 }

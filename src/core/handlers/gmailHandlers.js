@@ -8,16 +8,18 @@ import { listarCorreosRecientes, leerCorreo, resumirCorreosUrgentes, crearBorrad
 import { obtenerRefreshTokenTenant, PROVIDERS_GOOGLE } from '../../services/tenantOAuthService.js';
 
 function depsGmailDe(opciones = {}) {
+  const esTenantExterno = Boolean(opciones.tenantId && opciones.tenantId !== 'propietario');
   let refreshToken = opciones.googleGmailRefreshToken;
   if (refreshToken === undefined && opciones.tenantId) {
-    refreshToken = obtenerRefreshTokenTenant(
+    const tokenTenant = obtenerRefreshTokenTenant(
       { tenantId: opciones.tenantId, provider: PROVIDERS_GOOGLE.gmail },
       { store: opciones.oauthTokenStore, dataDir: opciones.dataDirOAuth, encryptionKey: opciones.oauthEncryptionKey }
-    ) || undefined;
+    );
+    refreshToken = tokenTenant || (esTenantExterno ? null : undefined);
   }
   return {
     fetchFn: opciones.fetchFnGmail,
-    ...(refreshToken ? { refreshToken } : {})
+    ...(esTenantExterno ? { accessToken: null, refreshToken: refreshToken ?? null } : (refreshToken ? { refreshToken } : {}))
   };
 }
 

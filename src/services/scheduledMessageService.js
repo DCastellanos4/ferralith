@@ -129,8 +129,11 @@ export function leerMensajesProgramados(deps = {}) {
         mensaje: r.mensaje,
         timestamp: ts,
         fechaHoraLocal: formatoLocal,
-        enviado: r.estado === 'enviado' || r.estado === 'leido' || r.estado === 'entregado',
+        enviado: r.estado === 'enviado' || r.estado === 'leido' || r.estado === 'entregado' || r.estado === 'fallido' || r.estado === 'incierto',
         estado: r.estado,
+        intentos: Number(r.intentos || 0),
+        enviadoEn: r.enviado_en || null,
+        ultimoError: r.ultimo_error || null,
         whatsappId: r.whatsapp_id || null,
         creadoEn: r.creado_en
       };
@@ -164,7 +167,10 @@ export function guardarMensajesProgramados(lista, deps = {}) {
           mensaje: m.mensaje,
           fechaEnvio: new Date(m.timestamp || Date.now()).toISOString(),
           estado: m.estado || (m.enviado ? 'enviado' : 'pendiente'),
-          whatsappId: m.whatsappId || null
+          whatsappId: m.whatsappId || null,
+          intentos: m.intentos || 0,
+          enviadoEn: m.enviadoEn || null,
+          ultimoError: m.ultimoError || null
         }, m.tenantId || deps.tenantId);
       }
     }
@@ -572,7 +578,23 @@ export async function despacharMensajesPendientes() {
   // Acuse perdido: un 'enviado' cuyo acuse nunca llega no puede quedar
   // 'enviado' para siempre ni reintentarse a ciegas (podria duplicar el
   // mensaje). Se marca 'incierto' y se notifica para revision manual.
-  for (const m of lista) {
+  const storeActivo = storeDe();
+  const enviadosParaAcuse = storeActivo?.listarEnviadosSinAcuse
+    ? storeActivo.listarEnviadosSinAcuse().map((r) => ({
+        id: r.id,
+        tenantId: r.tenant_id,
+        numero: (r.jid || '').split('@')[0],
+        destinatarioJid: r.jid || '',
+        mensaje: r.mensaje,
+        timestamp: new Date(r.fecha_envio).getTime(),
+        estado: r.estado,
+        intentos: Number(r.intentos || 0),
+        enviadoEn: r.enviado_en,
+        whatsappId: r.whatsapp_id || null
+      }))
+    : lista;
+
+  for (const m of enviadosParaAcuse) {
     if (m.estado === 'enviado' && m.enviadoEn) {
       const esperaMs = Date.now() - new Date(m.enviadoEn).getTime();
       if (Number.isFinite(esperaMs) && esperaMs > TIMEOUT_ACUSE_MS) {

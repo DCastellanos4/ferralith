@@ -29,8 +29,9 @@ export function classifyOutreachLeadReply(textoExterno) {
   }
 
   const isRejected =
-    /^\s*(?:no|no gracias|no me interesa|no nos interesa|no estamos interesados|no necesito|no necesitamos|no hace falta|no queremos|ya tenemos|por ahora no|de momento no|ahora mismo no|prefiero a mano|baja|stop|dejad de escribir|no contactar)\b/i.test(norm) &&
-    norm.length < 120;
+    norm.length < 160 &&
+    (/(?:^|\b)(?:no gracias|no me interesa|no nos interesa|no estamos interesados|no necesito|no necesitamos|no hace falta|no queremos|ya tenemos|por ahora no|de momento no|ahora mismo no|prefiero a mano|dejad de escribir|no contactar|dar(?:me|nos)? de baja)\b/i.test(norm) ||
+      /^\s*(?:no|baja|stop)\b/i.test(norm));
 
   if (isRejected) {
     return { isRejected: true, isAutoReply: false, isInterested: false };
@@ -93,11 +94,13 @@ export function handleOutreachLeadReply(
   if (!outreachDbPath || !fs.existsSync(outreachDbPath)) return null;
   let odb;
   try {
+    const digits = String(remitenteLimpio || '').replace(/\D/g, '');
+    if (digits.length < 7) return null;
     odb = new Database(outreachDbPath);
+    odb.pragma('busy_timeout = 5000');
     const cols = odb.prepare('PRAGMA table_info(leads)').all().map(c => c.name);
     ensurePromoColumn(odb, cols);
 
-    const digits = String(remitenteLimpio || '').replace(/\D/g, '');
     const national = digits.startsWith('34') && digits.length === 11 ? digits.slice(2) : digits;
     const lead = odb.prepare(`
       SELECT id, name, city, status, promo_video_sent_at FROM leads
