@@ -1652,10 +1652,10 @@ async function consultarFerralithInterna(mensajeUsuario, historial = [], opcione
   ]);
   const usarRouterLlmPrincipal = opciones.routerLlmPrincipal !== undefined
     ? Boolean(opciones.routerLlmPrincipal)
-    : (typeof opciones.chatCompletion !== 'function' && (esTenant || process.env.DAVIS_ROUTER_LLM_FIRST !== '0'));
+    : (typeof opciones.chatCompletion !== 'function' && process.env.DAVIS_ROUTER_LLM_FIRST !== '0');
 
-  if ((esTenant && typeof opciones.chatCompletion !== 'function') || analisis.safetyNet || (usarRouterLlmPrincipal && !analisis.esChitChat && !analisis.intenciones.includes('generativo'))) {
-    const viaSpan = esTenant ? 'tenant_llm' : (analisis.safetyNet ? 'safety_net' : 'llm_primary');
+  if (usarRouterLlmPrincipal || analisis.safetyNet) {
+    const viaSpan = esTenant ? 'tenant_llm' : (usarRouterLlmPrincipal ? 'llm_primary' : 'safety_net');
     const clasificacion = await conSpan('clasificacion', { via: viaSpan }, () => clasificarIntencionConModelo(mensajeUsuario, { ...opciones, chatCompletion: chatImpl }));
     // Vigilancia de salud del clasificador: aviso acotado (1/24h) si la
     // tasa de fallo reciente es alta. No bloquea la respuesta.
@@ -1673,18 +1673,16 @@ async function consultarFerralithInterna(mensajeUsuario, historial = [], opcione
     } else if (esTenant) {
       herramientasActivas = herramientasFerralith.filter(h => HERRAMIENTAS_COMERCIO_PERMITIDAS.has(h.function.name));
       traza.via = 'comercio_acotado';
-    } else if (clasificacion && analisis.safetyNet) {
+    } else if (clasificacion) {
       herramientasActivas = [];
       traza.via = 'desambiguacion';
-      directivaDesambiguacion = '\n\n[DIRECTIVA DE DESAMBIGUACION: No esta claro que necesita David. NO inventes acciones, datos ni confirmaciones: pidele una aclaracion breve y concreta, ofreciendo como mucho dos opciones, antes de actuar. NUNCA afirmes que un servicio requiere clave, token, permiso o configuracion salvo que el resultado de una herramienta lo haya indicado.]';
+      directivaDesambiguacion = '\n\n[DIRECTIVA DE DESAMBIGUACION: No esta claro que necesita el usuario. NO inventes acciones, datos ni confirmaciones: pidele una aclaracion breve y concreta, ofreciendo como mucho dos opciones, antes de actuar. NUNCA afirmes que un servicio requiere clave, token, permiso o configuracion salvo que el resultado de una herramienta lo haya indicado.]';
       console.log(`[RouterModelo] Confianza insuficiente (${clasificacion.confianza}); se pide desambiguacion sin herramientas.`);
-    } else if (!clasificacion && analisis.safetyNet) {
+    } else {
       herramientasActivas = limitarHerramientasParaProveedor(herramientasFerralith);
       traza.via = 'catalogo_acotado';
-      directivaDesambiguacion = '\n\n[DIRECTIVA DE SELECCION PRUDENTE: el reconocimiento automatico de intencion no esta disponible. Usa una herramienta SOLO si la peticion encaja claramente con ella; si no encaja con claridad, pidele una aclaracion breve y concreta, ofreciendo como mucho dos opciones. NO inventes acciones, datos ni confirmaciones. NUNCA afirmes que un servicio requiere clave, token, permiso o configuracion salvo que el resultado de una herramienta lo haya indicado: Renfe/Cercanias funciona con datos abiertos sin credenciales, y de la EMT solo se dice que falta el alta si la herramienta responde config-required.]';
-      console.log('[RouterModelo] Clasificador no disponible; catalogo acotado al limite del proveedor como red de seguridad.');
-    } else {
-      console.log('[RouterModelo] Fallback a seleccion local por baja confianza o indisponibilidad en modo LLM-first.');
+      directivaDesambiguacion = '\n\n[DIRECTIVA DE SELECCION PRUDENTE: el reconocimiento automatico de intencion no esta disponible. Usa una herramienta SOLO si la peticion encaja claramente con ella; si no encaja con claridad, pidele una aclaracion breve y concreta, ofreciendo como mucho dos opciones. NO inventes acciones, datos ni confirmaciones.]';
+      console.log('[RouterModelo] Clasificador no disponible; catalogo acotado al limite del proveedor sin regex.');
     }
   }
 
