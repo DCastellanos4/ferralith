@@ -147,7 +147,7 @@ TEXTO:
 ${datos.contenido}
 
 INSTRUCCIONES DE FORMATO:
-- Sé conciso y objetivo al estilo de F.R.I.D.A.Y. (asistente táctica de Tony Stark).
+- Sé conciso y objetivo al estilo de Ferralith (asistente táctico sobrio y directo).
 - Estructura exactamente así:
  *RESUMEN TÁCTICO:* ${datos.titulo}
  ${datos.url}
@@ -166,7 +166,7 @@ INSTRUCCIONES DE FORMATO:
   try {
     const respuesta = await chatCompletion({
       messages: [
-        { role: 'system', content: 'Eres F.R.I.D.A.Y., la asistente táctica de Tony Stark, experta en sintetizar textos largos y noticias en resúmenes ejecutivos rápidos y claros para David.' },
+        { role: 'system', content: 'Eres Ferralith, asistente táctico experto en sintetizar textos largos y noticias en resúmenes ejecutivos rápidos y claros para David.' },
         { role: 'user', content: prompt }
       ],
       options: {

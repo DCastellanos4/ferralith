@@ -188,7 +188,7 @@ export function inicializarServiciosProactivos({ enviarMensajeADavid, enviarMens
 
   // 1. Monitor del servidor Oracle y Minecraft (cada 5 minutos)
   iniciarVigilanteProactivo(async (alerta) => {
-    await enviarMensajeADavid(`[D.A.V.I.S. - ALERTA DEL SISTEMA]\n\n${alerta}`);
+    await enviarMensajeADavid(`[Ferralith - ALERTA DEL SISTEMA]\n\n${alerta}`);
   }, 5 * 60 * 1000);
 
   // 2. Monitor de recordatorios programados (cada 30 segundos)
@@ -196,7 +196,7 @@ export function inicializarServiciosProactivos({ enviarMensajeADavid, enviarMens
     const notaMensaje = (recordatorio && recordatorio.mensaje)
       ? recordatorio.mensaje
       : (typeof recordatorio === 'string' ? recordatorio : 'Recordatorio programado');
-    const textoAviso = `[D.A.V.I.S. - RECORDATORIO]\n\nTal como me pediste, David: "${notaMensaje}".\n\nAsunto completado y archivado.`;
+    const textoAviso = `[Ferralith - RECORDATORIO]\n\nTal como me pediste, David: "${notaMensaje}".\n\nAsunto completado y archivado.`;
     await enviarMensajeADavid(textoAviso);
   }, 30 * 1000);
 
@@ -207,24 +207,24 @@ export function inicializarServiciosProactivos({ enviarMensajeADavid, enviarMens
       const res = await enviarMensajeWhatsApp(m.destinatarioJid, m.mensaje);
       if (res.ok) {
         if (res.id) registrarIdWhatsApp(m.id, res.id);
-        await enviarMensajeADavid(`[D.A.V.I.S. - MENSAJE ENTREGADO]\n\nEl mensaje para el numero +${m.numero} ha sido transmitido con exito:\n"${m.mensaje}".`);
+        await enviarMensajeADavid(`[Ferralith - MENSAJE ENTREGADO]\n\nEl mensaje para el numero +${m.numero} ha sido transmitido con exito:\n"${m.mensaje}".`);
         return true;
       }
       if (res.incierto) {
-        await enviarMensajeADavid(`[D.A.V.I.S. - ENTREGA INCIERTA]\n\nEl mensaje para +${m.numero} pudo haberse transmitido pero el canal no lo confirmo. No se reintentara automaticamente para evitar duplicados:\n"${m.mensaje}".`);
+        await enviarMensajeADavid(`[Ferralith - ENTREGA INCIERTA]\n\nEl mensaje para +${m.numero} pudo haberse transmitido pero el canal no lo confirmo. No se reintentara automaticamente para evitar duplicados:\n"${m.mensaje}".`);
         return { incierto: true };
       }
       console.warn(`[WhatsApp Programado] Envio a +${m.numero} no confirmado por el canal; se reintentara.`);
       return false;
     } catch (errEnvio) {
       console.error(`Error en despacho de mensaje programado a +${m.numero}:`, errEnvio.message);
-      await enviarMensajeADavid(`[D.A.V.I.S. - AVISO DE DISPACHO]\n\n${mensajeErrorParaUsuario(errEnvio, { contexto: 'despacho', numero: m.numero })}`);
+      await enviarMensajeADavid(`[Ferralith - AVISO DE DISPACHO]\n\n${mensajeErrorParaUsuario(errEnvio, { contexto: 'despacho', numero: m.numero })}`);
     }
   }, 15 * 1000);
 
   // 4. Sniper Watchdog de articulos y ofertas (cada 20 minutos)
   iniciarSniperWatchdog(async (alertaOferta) => {
-    await enviarMensajeADavid(`[D.A.V.I.S. - AVISO DE PRECIO]\n\n${alertaOferta}`);
+    await enviarMensajeADavid(`[Ferralith - AVISO DE PRECIO]\n\n${alertaOferta}`);
   }, 20 * 60 * 1000);
 
   // 5. Briefing matutino (07:00 AM hora peninsular de Madrid)
@@ -240,7 +240,7 @@ export function inicializarServiciosProactivos({ enviarMensajeADavid, enviarMens
         const alertasTenant = drainTenantAlerts();
         for (const a of alertasTenant) {
           if (!a.destinatarioJid) continue;
-          const texto = `[D.A.V.I.S.] ${a.details || formatAlertText(a)}`;
+          const texto = `[Ferralith] ${a.details || formatAlertText(a)}`;
           await enviarMensajeWhatsApp(a.destinatarioJid, texto).catch(() => {});
         }
       }
@@ -255,7 +255,7 @@ export function inicializarServiciosProactivos({ enviarMensajeADavid, enviarMens
       await comprobarRecordatoriosCitas({ minutosAntes: 30 }, {
         onRecordatorio: async (ev) => {
           const lugar = ev.ubicacion ? `\nUbicacion: ${ev.ubicacion}` : '';
-          await enviarMensajeADavid(`[D.A.V.I.S. - CITA PROXIMA]\n\nEn ${ev.minutosRestantes} min (${ev.horaLocal}): ${ev.titulo}${lugar}`);
+          await enviarMensajeADavid(`[Ferralith - CITA PROXIMA]\n\nEn ${ev.minutosRestantes} min (${ev.horaLocal}): ${ev.titulo}${lugar}`);
         }
       });
     } catch {

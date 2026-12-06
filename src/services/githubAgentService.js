@@ -130,7 +130,7 @@ export async function abrirPullRequest({ titulo, cuerpo, rama, base = 'main', re
         title: prTitle,
         head: branchName,
         base,
-        body: cuerpo || `Pull Request generada automaticamente por D.A.V.I.S.\n\nRama: ${branchName}`
+        body: cuerpo || `Pull Request generada automaticamente por Ferralith.\n\nRama: ${branchName}`
       })
     });
 
@@ -175,7 +175,7 @@ export async function ejecutarTareaProgramacion({ tarea, rama, archivos = ['.'],
   // 4. Abrir PR
   const rPr = await abrirPullRequest({
     titulo: `feat: ${t}`,
-    cuerpo: `Implementacion automatica realizada por D.A.V.I.S.\n\nTarea: ${t}\nCommit: ${rCommit.hash || 'HEAD'}`,
+    cuerpo: `Implementacion automatica realizada por Ferralith.\n\nTarea: ${t}\nCommit: ${rCommit.hash || 'HEAD'}`,
     rama: branchName,
     base
   }, deps);

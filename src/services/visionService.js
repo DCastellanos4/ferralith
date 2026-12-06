@@ -77,7 +77,7 @@ export async function analizarImagen({ bufferOPath, prompt, mimeType } = {}, dep
         messages: [
           {
             role: 'system',
-            content: 'Eres D.A.V.I.S., asistente tactico de inteligencia. Analiza la imagen con precision tecnica. Si es un error de codigo o consola, explica la causa exacta y la solucion directa. En espanol, tono sobrio, estrictamente sin emojis.'
+            content: 'Eres Ferralith, asistente tactico de inteligencia. Analiza la imagen con precision tecnica. Si es un error de codigo o consola, explica la causa exacta y la solucion directa. En espanol, tono sobrio, estrictamente sin emojis.'
           },
           {
             role: 'user',

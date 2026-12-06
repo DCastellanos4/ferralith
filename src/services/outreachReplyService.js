@@ -2,9 +2,9 @@ import fs from 'fs';
 import path from 'path';
 import Database from 'better-sqlite3';
 
-export const PROMO_VIDEO_FILENAME = 'davis_promo_spotify.mp4';
+export const PROMO_VIDEO_FILENAME = 'ferralith_promo_spotify.mp4';
 export const PROMO_VIDEO_CAPTION =
-  'Aquí tienes un resumen rápido en 25 segundos de cómo funciona D.A.V.I.S.\n\n' +
+  'Aquí tienes un resumen rápido en 25 segundos de cómo funciona Ferralith.\n\n' +
   'Si te encaja, David (+34 635 60 56 05) te lo deja listo en tu negocio para probarlo.';
 
 function normalizeText(raw) {
@@ -58,7 +58,9 @@ export function resolvePromoVideoPath(dataDir) {
   const candidates = [
     process.env.DAVIS_PROMO_VIDEO_PATH,
     dataDir ? path.join(dataDir, PROMO_VIDEO_FILENAME) : null,
+    dataDir ? path.join(dataDir, 'davis_promo_spotify.mp4') : null,
     '/home/ubuntu/jarvis-estado/' + PROMO_VIDEO_FILENAME,
+    '/home/ubuntu/jarvis-estado/davis_promo_spotify.mp4',
   ].filter(Boolean);
 
   for (const p of candidates) {

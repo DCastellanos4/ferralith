@@ -33,7 +33,7 @@ export function consultarCuotaTexto(tenantId, deps = {}) {
     const rpm = estado.peticionesMinuto === null ? 'Ilimitado' : `${estado.peticionesMinuto} peticiones/min`;
 
     return [
-      'Estado de tu suscripcion D.A.V.I.S.:',
+      'Estado de tu suscripcion Ferralith:',
       `* Plan activo: ${plan.toUpperCase()}`,
       `* Consumo hoy: ${tokensHoy} / ${limiteTokens} tokens`,
       `* Tokens restantes hoy: ${restante}`,
@@ -55,7 +55,7 @@ export function consultarCuotaTexto(tenantId, deps = {}) {
  */
 export function listarPlanesTexto() {
   return [
-    'Planes disponibles en D.A.V.I.S.:',
+    'Planes disponibles en Ferralith:',
     '',
     '* DEMO:',
     '  - Cuota: 15.000 tokens/dia',
@@ -115,7 +115,7 @@ export function procesarUpgradePlan(tenantId, nombrePlan, deps = {}) {
 
     const tokensDia = Number(preset.tokensDia).toLocaleString('es-ES');
     return [
-      'Plan actualizado con exito en D.A.V.I.S.:',
+      'Plan actualizado con exito en Ferralith:',
       `* Nuevo plan: ${planLimpio.toUpperCase()}`,
       `* Cuota diaria: ${tokensDia} tokens/dia`,
       `* Velocidad maxima: ${preset.peticionesMinuto} peticiones/minuto`,

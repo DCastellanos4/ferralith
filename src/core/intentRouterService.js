@@ -56,7 +56,7 @@ export async function comprobarYAvisarSalud(deps = {}) {
   if (ultimo && Date.now() - new Date(ultimo.ts).getTime() < COOLDOWN_AVISO_MS) return false;
   const pct = Math.round(salud.tasaFallo * 100);
   await deps.avisarSaludClasificador(
-    `[D.A.V.I.S. - SALUD DEL CLASIFICADOR]\n\nEl clasificador de intenciones falla en el ${pct}% de sus ultimas ${salud.muestras} clasificaciones. Mientras tanto respondo en modo degradado (sin seleccion de herramientas por modelo); conviene revisar el proveedor del clasificador.`
+    `[Ferralith - SALUD DEL CLASIFICADOR]\n\nEl clasificador de intenciones falla en el ${pct}% de sus ultimas ${salud.muestras} clasificaciones. Mientras tanto respondo en modo degradado (sin seleccion de herramientas por modelo); conviene revisar el proveedor del clasificador.`
   );
   almacenMetricas(deps).registrar({ tipo: 'aviso_salud', tasaFallo: salud.tasaFallo });
   return true;

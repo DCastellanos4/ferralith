@@ -29,7 +29,7 @@ export async function enviarConfirmacionInteractiva(canal, remoteJid, texto, {
   idCancelar = 'btn_cancelar_generico',
   textoConfirmar = 'Confirmar',
   textoCancelar = 'Cancelar',
-  footer = 'D.A.V.I.S. Seguridad'
+  footer = 'Ferralith Seguridad'
 } = {}) {
   try {
     return await sendButtons(canal, remoteJid, {

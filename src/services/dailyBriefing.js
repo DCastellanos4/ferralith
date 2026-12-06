@@ -89,7 +89,7 @@ export async function generarBriefingCompleto(ciudad, deps = {}) {
 
   const secciones = [];
   secciones.push('========================================');
-  secciones.push('INFORME TACTICO MATUTINO D.A.V.I.S. (06:55)');
+  secciones.push('INFORME TACTICO MATUTINO FERRALITH (06:55)');
   secciones.push(`Fecha: ${fechaHoy}`);
   secciones.push(`Ubicacion: ${ubicacion}`);
   secciones.push('========================================');

@@ -115,7 +115,7 @@ export async function procesarImagenEntrante({ sock, msg, remoteJid, deps = {} }
           idCancelar: 'btn_gasto_descartar',
           textoConfirmar: 'Confirmar gasto',
           textoCancelar: 'Descartar',
-          footer: 'D.A.V.I.S. Finanzas'
+          footer: 'Ferralith Finanzas'
         });
         try {
           const resumenEntrada = captionFoto ? `[Imagen de ticket recibida: ${captionFoto}]` : '[Imagen de ticket recibida]';

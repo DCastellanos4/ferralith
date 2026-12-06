@@ -228,9 +228,9 @@ export function iniciarVigilanteProactivo(callbackAlerta = null) {
 
         if (nuevoEstado === 'CAIDO') {
           const diag = await diagnosticarSistema();
-          mensajeAlerta = `[Aviso] *ALERTA VIGILANTE DE F.R.I.D.A.Y.* [Aviso]\n\nJefe, el *${estado.minecraft.nombre}* (${estado.minecraft.host}:${estado.minecraft.port}) ha dejado de responder a las ${ahoraStr}.\n\nDiagnostico del host:\n${formatearDiagnostico(diag)}\n\n¿Quieres que intente reiniciarlo?`;
+          mensajeAlerta = `[Aviso] *ALERTA VIGILANTE DE FERRALITH* [Aviso]\n\nJefe, el *${estado.minecraft.nombre}* (${estado.minecraft.host}:${estado.minecraft.port}) ha dejado de responder a las ${ahoraStr}.\n\nDiagnostico del host:\n${formatearDiagnostico(diag)}\n\n¿Quieres que intente reiniciarlo?`;
         } else {
-          mensajeAlerta = `[OK] *F.R.I.D.A.Y. INFORMA: SERVICIO RECUPERADO*\n\nEl *${estado.minecraft.nombre}* (${estado.minecraft.host}:${estado.minecraft.port}) vuelve a estar 100% operativo a las ${ahoraStr}.`;
+          mensajeAlerta = `[OK] *FERRALITH INFORMA: SERVICIO RECUPERADO*\n\nEl *${estado.minecraft.nombre}* (${estado.minecraft.host}:${estado.minecraft.port}) vuelve a estar 100% operativo a las ${ahoraStr}.`;
         }
 
         console.log(`\n========================================`);
@@ -254,7 +254,7 @@ export function iniciarVigilanteProactivo(callbackAlerta = null) {
     if (horaActual >= 7 && horaActual <= 9 && estado.clima.ultimoAvisoFecha !== hoyFechaStr) {
       const datosClima = await consultarAlertaLluvia(estado.clima.lat, estado.clima.lon);
       if (datosClima && datosClima.hayRiesgoLluvia) {
-        const alertaLluvia = `[Lluvia] *ALERTA METEOROLÓGICA DE F.R.I.D.A.Y.* [Lluvia]\n\nBuenos días David. Se prevé un *${datosClima.probabilidad}% de probabilidad de lluvia* hoy en ${estado.clima.ciudad} (Temp: ${datosClima.tempMin}°C - ${datosClima.tempMax}°C).\n\nTe sugiero coger paraguas antes de despegar.`;
+        const alertaLluvia = `[Lluvia] *ALERTA METEOROLÓGICA DE FERRALITH* [Lluvia]\n\nBuenos días David. Se prevé un *${datosClima.probabilidad}% de probabilidad de lluvia* hoy en ${estado.clima.ciudad} (Temp: ${datosClima.tempMin}°C - ${datosClima.tempMax}°C).\n\nTe sugiero coger paraguas antes de despegar.`;
         console.log(`\n========================================\n${alertaLluvia}\n========================================\n`);
         registrarAlertaEnLog(alertaLluvia);
 

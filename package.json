@@ -21,7 +21,7 @@
   ],
   "author": "David",
   "license": "MIT",
-  "description": "F.R.I.D.A.Y. - Personal Tactical AI Assistant with WhatsApp Multi-Device, Local Ollama LLM, Second Brain & Proactive Automation",
+  "description": "Ferralith - Personal Tactical AI Assistant with WhatsApp Multi-Device, Local Ollama LLM, Second Brain & Proactive Automation",
   "type": "module",
   "dependencies": {
     "@opentelemetry/api": "^1.9.1",

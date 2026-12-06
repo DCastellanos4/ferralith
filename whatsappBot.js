@@ -543,7 +543,7 @@ export async function procesarMensajesEntrantes(sock, { messages, type }, deps =
               qdrantSecondBrain: contenedorCompartido.qdrantSecondBrain
             });
 
-            const mensajeBienvenida = `Bienvenido a D.A.V.I.S., ${nombreOrg}.
+            const mensajeBienvenida = `Bienvenido a Ferralith, ${nombreOrg}.
 
 Tu cuenta y Second Brain privado han sido activados con exito.
 - Identificador de cuenta: ${slug}
@@ -604,10 +604,10 @@ Prueba a decirme:
             await sock.sendMessage(remoteJid, { text: filter.autoReplyText }, { quoted: msg });
           } else if (filter.isEmergency) {
             console.log(`[WhatsApp Alerta VIP / Emergencia] Reenviando a David de +${remitenteLimpio}`);
-            await enviarMensajeADavid(`[D.A.V.I.S. - ALERTA VIP / EMERGENCIA]\n\nAtencion David: el contacto +${remitenteLimpio} ha enviado un mensaje urgente:\n"${textoExterno}".`);
+            await enviarMensajeADavid(`[Ferralith - ALERTA VIP / EMERGENCIA]\n\nAtencion David: el contacto +${remitenteLimpio} ha enviado un mensaje urgente:\n"${textoExterno}".`);
           } else {
             console.log(`[WhatsApp Buzon] Retransmitiendo a David respuesta de +${remitenteLimpio}: "${textoExterno}"`);
-            await enviarMensajeADavid(`[D.A.V.I.S. - RESPUESTA EXTERNA]\n\nDavid, el contacto +${remitenteLimpio} acaba de responder:\n"${textoExterno}".`);
+            await enviarMensajeADavid(`[Ferralith - RESPUESTA EXTERNA]\n\nDavid, el contacto +${remitenteLimpio} acaba de responder:\n"${textoExterno}".`);
           }
         }
         continue;
@@ -864,7 +864,7 @@ Prueba a decirme:
           idCancelar: `btn_borrado_cancel_${idBorradoConv}`,
           textoConfirmar: 'Confirmar borrado',
           textoCancelar: 'Cancelar',
-          footer: 'D.A.V.I.S. Seguridad'
+          footer: 'Ferralith Seguridad'
         });
         continue;
       }

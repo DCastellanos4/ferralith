@@ -64,7 +64,7 @@ async function entradaCapturando(texto, respuestaModelo) {
     type: 'notify',
     messages: [mensajeEntrante(texto)]
   }, { chatCompletion: chatFalso });
-  const llamadaDavis = llamadas.find(l => l.sistema.includes('Eres D.A.V.I.S.'));
+  const llamadaDavis = llamadas.find(l => l.sistema.includes('Eres Ferralith'));
   return { enviados, llamadas, llamadaDavis };
 }
 
