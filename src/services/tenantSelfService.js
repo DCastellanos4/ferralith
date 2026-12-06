@@ -10,6 +10,7 @@
 
 import { PLANES, NOMBRES_PLANES, esNombrePlanValido } from './tenantQuotaService.js';
 import { afirmarTenantId, TENANT_PROPIETARIO } from '../core/tenancy.js';
+import { enqueueAlert } from './alertQueueService.js';
 
 /**
  * Genera el resumen textual del estado de cuota y consumo de un tenant.
@@ -102,28 +103,26 @@ export function procesarUpgradePlan(tenantId, nombrePlan, deps = {}) {
   }
 
   try {
-    const preset = quotaService.asignarPlan(tenantId, planLimpio, { ahora: deps.ahora || new Date() });
-
-    // Actualizar en repositorio persistente si se provee
-    if (deps.tenantRepository && typeof deps.tenantRepository.actualizarPlan === 'function') {
-      try {
-        deps.tenantRepository.actualizarPlan(tenantId, planLimpio);
-      } catch (errRepo) {
-        console.warn('[TenantSelfService] Aviso actualizando plan en tenantRepository:', errRepo.message);
-      }
-    }
+    const preset = PLANES[planLimpio];
+    const fnAlert = typeof deps.enqueueAlert === 'function' ? deps.enqueueAlert : enqueueAlert;
+    try {
+      fnAlert({
+        title: `Solicitud de cambio de plan (${tenantId})`,
+        details: `El tenant "${tenantId}" solicita cambiar al plan ${planLimpio.toUpperCase()}.`,
+        priority: 'high'
+      });
+    } catch {}
 
     const tokensDia = Number(preset.tokensDia).toLocaleString('es-ES');
     return [
-      'Plan actualizado con exito en Ferralith:',
-      `* Nuevo plan: ${planLimpio.toUpperCase()}`,
-      `* Cuota diaria: ${tokensDia} tokens/dia`,
-      `* Velocidad maxima: ${preset.peticionesMinuto} peticiones/minuto`,
-      'Tu nuevo limite entra en vigencia de forma inmediata.'
+      `Solicitud de cambio al plan ${planLimpio.toUpperCase()} registrada:`,
+      `* Cuota del plan: ${tokensDia} tokens/dia`,
+      `* Velocidad: ${preset.peticionesMinuto} peticiones/minuto`,
+      'David revisara tu solicitud y activara el plan en cuanto quede confirmado.'
     ].join('\n');
   } catch (err) {
-    console.warn('[TenantSelfService] Error asignando plan:', err.message);
-    return `No se pudo aplicar el cambio de plan: ${err.message}`;
+    console.warn('[TenantSelfService] Error registrando solicitud de plan:', err.message);
+    return `No se pudo registrar la solicitud de plan: ${err.message}`;
   }
 }
 

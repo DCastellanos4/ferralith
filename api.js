@@ -3,7 +3,9 @@ import crypto from 'node:crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { config } from './src/config/config.js';
+import { DATA_DIR } from './src/config/paths.js';
 import { programarMensaje } from './src/services/scheduledMessageService.js';
+import { resolvePromoVideoPath, PROMO_VIDEO_CAPTION } from './src/services/outreachReplyService.js';
 // Canal HTTP sobre el hexagono: mismo puerto de entrada que WhatsApp y CLI.
 import { procesarMensajeEntrante, contenedorCompartido } from './src/composition/container.js';
 import { crearInboundMessage } from './src/ports/inbound/InboundMessage.js';
@@ -141,6 +143,37 @@ export async function handleApiRequest(req, res) {
   // Metricas Prometheus: SOLO localhost (Prometheus convive en el VPS).
   if (req.method === 'GET' && url.pathname === '/metrics') {
     if (await atenderMetricas(req, res)) return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/whatsapp/qr') {
+    const tidQr = url.searchParams.get('tenantId') || '';
+    const sigQr = url.searchParams.get('sig') || '';
+    const qrSecret = process.env.OAUTH_STATE_SECRET || process.env.API_TOKEN || config.apiToken || '';
+    const sigEsperada = qrSecret && esTenantIdValido(tidQr) && tidQr !== 'propietario'
+      ? crypto.createHmac('sha256', qrSecret).update(`qr:${tidQr}`).digest('hex').slice(0, 24)
+      : '';
+    if (!sigEsperada || !compararTokenSeguro(sigQr, sigEsperada)) {
+      res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Enlace QR no valido o caducado.');
+      return;
+    }
+    let estadoInfo = obtenerEstadoSesionComercio(tidQr);
+    if (estadoInfo.estado === 'inactiva' || estadoInfo.estado === 'desconectado') {
+      try {
+        estadoInfo = await iniciarSesionComercio(tidQr, {
+          tenantRepository: contenedorCompartido.persistencia?.tenantRepository,
+          controlUso: contenedorCompartido.quotaService,
+          oauthTokenStore: contenedorCompartido.persistencia?.oauthTokenStore,
+          businessProfileStore: contenedorCompartido.persistencia?.businessProfileStore,
+          oauthEncryptionKey: process.env.OAUTH_ENCRYPTION_KEY || process.env.MEMORY_ENCRYPTION_KEY || '',
+          googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+          publicUrlOAuth: process.env.DAVIS_PUBLIC_URL || ''
+        });
+      } catch {}
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(renderizarPaginaQrComercio(tidQr, estadoInfo));
+    return;
   }
 
   // OAuth2 Multi-Tenant 1-clic: inicio y callback de Google (Calendar / Gmail)
@@ -296,7 +329,9 @@ export async function handleApiRequest(req, res) {
     try {
       const data = await parsearBody(req);
       const numero = data.phone || data.jid || data.numero || '';
-      const mensaje = data.message || data.mensaje || '';
+      const sendPromoVideo = Boolean(data.sendPromoVideo || data.send_promo_video);
+      const mensaje = data.message || data.mensaje || (sendPromoVideo ? PROMO_VIDEO_CAPTION : '');
+      const mediaPath = sendPromoVideo ? resolvePromoVideoPath(DATA_DIR) : null;
 
       if (!numero || !mensaje) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -307,6 +342,7 @@ export async function handleApiRequest(req, res) {
       const resultado = programarMensaje({
         numero,
         mensaje,
+        mediaPath,
         inmediato: true
       });
 
@@ -536,14 +572,18 @@ export async function handleApiRequest(req, res) {
       res.end(JSON.stringify({ ok: false, error: 'tenantId invalido.' }));
       return;
     }
+    const depsComercio = {
+      tenantRepository: contenedorCompartido.persistencia?.tenantRepository,
+      controlUso: contenedorCompartido.quotaService,
+      oauthTokenStore: contenedorCompartido.persistencia?.oauthTokenStore,
+      businessProfileStore: contenedorCompartido.persistencia?.businessProfileStore,
+      oauthEncryptionKey: process.env.OAUTH_ENCRYPTION_KEY || process.env.MEMORY_ENCRYPTION_KEY || '',
+      googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+      publicUrlOAuth: process.env.DAVIS_PUBLIC_URL || ''
+    };
     if (req.method === 'POST' && accionWa === 'connect') {
       try {
-        const estado = await iniciarSesionComercio(tidWa, {
-          tenantRepository: contenedorCompartido.persistencia?.tenantRepository,
-          controlUso: contenedorCompartido.quotaService,
-          oauthTokenStore: contenedorCompartido.persistencia?.oauthTokenStore,
-          businessProfileStore: contenedorCompartido.persistencia?.businessProfileStore
-        });
+        const estado = await iniciarSesionComercio(tidWa, depsComercio);
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(estado));
       } catch (errWa) {
@@ -556,22 +596,21 @@ export async function handleApiRequest(req, res) {
       let estadoInfo = obtenerEstadoSesionComercio(tidWa);
       const quiereHtml = url.searchParams.get('format') === 'html' || (req.headers.accept || '').includes('text/html');
       if (quiereHtml) {
-        if (estadoInfo.estado === 'inactiva') {
+        if (estadoInfo.estado === 'inactiva' || estadoInfo.estado === 'desconectado') {
           try {
-            estadoInfo = await iniciarSesionComercio(tidWa, {
-              tenantRepository: contenedorCompartido.persistencia?.tenantRepository,
-              controlUso: contenedorCompartido.quotaService,
-              oauthTokenStore: contenedorCompartido.persistencia?.oauthTokenStore,
-              businessProfileStore: contenedorCompartido.persistencia?.businessProfileStore
-            });
+            estadoInfo = await iniciarSesionComercio(tidWa, depsComercio);
           } catch { /* mostrar estado actual si falla el arranque */ }
         }
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         res.end(renderizarPaginaQrComercio(tidWa, estadoInfo));
         return;
       }
+      const qrSecret = process.env.OAUTH_STATE_SECRET || process.env.API_TOKEN || config.apiToken || '';
+      const basePublica = (process.env.DAVIS_PUBLIC_URL || `http://${req.headers.host || '127.0.0.1:' + PUERTO}`).replace(/\/+$/, '');
+      const sigQr = qrSecret ? crypto.createHmac('sha256', qrSecret).update(`qr:${tidWa}`).digest('hex').slice(0, 24) : '';
+      const qrUrlPublica = sigQr ? `${basePublica}/whatsapp/qr?tenantId=${encodeURIComponent(tidWa)}&sig=${sigQr}` : null;
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(estadoInfo));
+      res.end(JSON.stringify({ ...estadoInfo, qrUrlPublica }));
       return;
     }
     if (req.method === 'DELETE' && accionWa === 'session') {

@@ -186,6 +186,17 @@ export function crearManejadoresCalendario() {
     crear_evento: async (args, opciones) => {
       const esClienteFinal = typeof opciones.rolDeTenant === 'function' && opciones.rolDeTenant(opciones.tenantId) === 'cliente_final';
       const telCliente = opciones.clienteFinalTelefono ? String(opciones.clienteFinalTelefono).trim() : '';
+      const ficha = opciones.tenantId && opciones.tenantId !== 'propietario'
+        ? obtenerFichaComercio(opciones.tenantId, { store: opciones.businessProfileStore })
+        : null;
+      let duracionMinutos = args.duracionMinutos;
+      if (!duracionMinutos && !args.fin && ficha) {
+        const titNorm = String(args.titulo || '').toLowerCase();
+        const srv = Array.isArray(ficha.servicios)
+          ? ficha.servicios.find((s) => s?.nombre && titNorm.includes(String(s.nombre).toLowerCase()))
+          : null;
+        duracionMinutos = srv?.duracionMin || ficha.duracionDefectoMin || 60;
+      }
       let tituloEvento = args.titulo;
       let descEvento = args.descripcion;
       if (esClienteFinal && telCliente) {
@@ -205,6 +216,7 @@ export function crearManejadoresCalendario() {
         ubicacion: args.ubicacion,
         invitados: args.invitados,
         recordatorioMinutos: args.recordatorioMinutos,
+        duracionMinutos,
         calendarId: args.calendarId,
         ignorarConflictos: args.ignorarConflictos
       }, depsCalendarioDe(opciones, args));

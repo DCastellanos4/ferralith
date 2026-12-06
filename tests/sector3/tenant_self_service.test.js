@@ -47,17 +47,22 @@ test('TenantSelfService: listarPlanesTexto devuelve catalogo de planes completo'
   assert.match(catalogo, /\/upgrade/);
 });
 
-test('TenantSelfService: procesarUpgradePlan aplica cambio y actualiza limites', () => {
+test('TenantSelfService: procesarUpgradePlan registra solicitud sin auto-elevar cuota', () => {
   const quota = crearTenantQuotaService();
   quota.asignarPlan('tenant-2', 'demo');
 
-  const resultado = procesarUpgradePlan('tenant-2', 'cliente', { quotaService: quota });
+  const alertas = [];
+  const resultado = procesarUpgradePlan('tenant-2', 'cliente', {
+    quotaService: quota,
+    enqueueAlert: (a) => alertas.push(a)
+  });
   assert.match(resultado, /CLIENTE/);
-  assert.match(resultado, /100\.000 tokens\/dia/);
+  assert.match(resultado, /Solicitud/);
+  assert.equal(alertas.length, 1);
 
-  const planNuevo = quota.obtenerPlan('tenant-2');
-  assert.equal(planNuevo.nombre, 'cliente');
-  assert.equal(planNuevo.tokensDia, 100000);
+  const planActual = quota.obtenerPlan('tenant-2');
+  assert.equal(planActual.nombre, 'demo');
+  assert.equal(planActual.tokensDia, 15000);
 });
 
 test('TenantSelfService: procesarUpgradePlan rechaza planes inexistentes', () => {

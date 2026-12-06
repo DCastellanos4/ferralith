@@ -343,7 +343,7 @@ async function detectarConflictos({ inicioMs, finMs, excludeId = null, calendarI
     if (!bus.ok || !Array.isArray(bus.eventos)) return [];
     return bus.eventos.filter((e) => {
       if (excludeId && e.id === excludeId) return false;
-      if (e.esTodoElDia) return false;
+      if (e.esTodoElDia) return true;
       const eIni = new Date(e.inicio).getTime();
       const eFin = e.fin ? new Date(e.fin).getTime() : (eIni + 60 * 60 * 1000);
       if (Number.isNaN(eIni) || Number.isNaN(eFin)) return false;
@@ -385,6 +385,10 @@ export async function buscarHuecosLibres({
   const res = await consultarEventos({ desde: ymd, hasta: ymd, calendarId }, deps);
   if (!res.ok) return res;
 
+  if ((res.eventos || []).some((e) => e.esTodoElDia)) {
+    return { ok: true, fecha: ymd, duracionMinutos: Math.floor(durMs / 60000), huecos: [], fuente: 'google' };
+  }
+
   const ocupados = (res.eventos || [])
     .filter((e) => !e.esTodoElDia)
     .map((e) => ({
@@ -394,8 +398,10 @@ export async function buscarHuecosLibres({
     .filter((r) => !Number.isNaN(r.ini) && !Number.isNaN(r.fin) && r.fin > inicioJornadaMs && r.ini < finJornadaMs)
     .sort((a, b) => a.ini - b.ini);
 
+  const ahoraMs = obtenerAhoraMs(deps);
+  const ahoraRedondeadoMs = Math.ceil(ahoraMs / (15 * 60 * 1000)) * (15 * 60 * 1000);
   const huecos = [];
-  let cursor = inicioJornadaMs;
+  let cursor = Math.max(inicioJornadaMs, ahoraRedondeadoMs);
 
   for (const bloque of ocupados) {
     if (bloque.ini - cursor >= durMs) {
@@ -437,6 +443,7 @@ export async function crearEvento({
   ubicacion,
   invitados,
   recordatorioMinutos = 30,
+  duracionMinutos = 60,
   calendarId,
   ignorarConflictos = false
 } = {}, deps = {}) {
@@ -460,7 +467,8 @@ export async function crearEvento({
     endObj = { date: fechaFin };
   } else {
     startObj = formatearDateTimeGoogle(inicio, 0);
-    endObj = fin ? formatearDateTimeGoogle(fin, 0) : formatearDateTimeGoogle(inicio, 1);
+    const durHoras = Math.max(0.25, (Number(duracionMinutos) || 60) / 60);
+    endObj = fin ? formatearDateTimeGoogle(fin, 0) : formatearDateTimeGoogle(inicio, durHoras);
 
     if (!ignorarConflictos && deps.verificarSolapes !== false) {
       const inicioMs = aMsMadrid(startObj.dateTime);
@@ -748,7 +756,7 @@ export async function comprobarRecordatoriosCitas({ minutosAntes = 30, calendarI
     if (ev.esTodoElDia || !ev.inicio) continue;
     const iniMs = new Date(ev.inicio).getTime();
     if (Number.isNaN(iniMs) || iniMs < ahoraMs || iniMs > hastaMs) continue;
-    const clave = `${ev.id || ev.titulo}|${ev.inicio}`;
+    const clave = `${deps.tenantId || 'propietario'}|${ev.id || ev.titulo}|${ev.inicio}`;
     if (avisosCitaEnviados.has(clave)) continue;
     avisosCitaEnviados.add(clave);
     const aviso = {

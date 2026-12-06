@@ -17,14 +17,37 @@ import { DATA_DIR } from '../../../config/paths.js';
 import { afirmarTenantId, TENANT_PROPIETARIO } from '../../../core/tenancy.js';
 import { consultarFerralithEnAmbito } from '../../../core/ferralithAgent.js';
 import { obtenerFichaComercio } from '../../../services/businessProfileService.js';
+import { obtenerHistorial, registrarIntercambio } from '../../../services/conversationHistoryService.js';
 
 const PAUSA_HUMANA_MS = 2 * 60 * 60 * 1000;
 const sesiones = new Map();
 const pausasHumanas = new Map();
+const mensajesEnviadosBot = new Set();
+
+function registrarIdEnviadoBot(id) {
+  if (!id) return;
+  mensajesEnviadosBot.add(id);
+  if (mensajesEnviadosBot.size > 500) {
+    const first = mensajesEnviadosBot.values().next().value;
+    if (first) mensajesEnviadosBot.delete(first);
+  }
+}
 
 export function resetSesionesComercio() {
   sesiones.clear();
   pausasHumanas.clear();
+  mensajesEnviadosBot.clear();
+}
+
+export function obtenerSesionComercio(tenantId) {
+  afirmarTenantId(tenantId);
+  return sesiones.get(tenantId) || null;
+}
+
+export function listarSesionesComercioActivas() {
+  return Array.from(sesiones.entries())
+    .filter(([, info]) => info?.estado === 'conectado' && info?.sock)
+    .map(([tenantId, info]) => ({ tenantId, sock: info.sock, info }));
 }
 
 export function marcarPausaHumana(tenantId, remoteJid, duracionMs = PAUSA_HUMANA_MS, ahoraMs = Date.now()) {
@@ -64,18 +87,31 @@ export async function procesarMensajeSesionComercio({ tenantId, sock, msg, deps 
   }
 
   if (msg?.key?.fromMe) {
+    if (msg?.key?.id && mensajesEnviadosBot.has(msg.key.id)) {
+      mensajesEnviadosBot.delete(msg.key.id);
+      return { accion: 'ignorado_eco_bot' };
+    }
+    const textoHumano = extraerTextoPlano(msg);
+    if (/^\/(reanudar|bot)\b/i.test(textoHumano)) {
+      pausasHumanas.delete(`${tenantId}::${remoteJid}`);
+      return { accion: 'pausa_humana_reanudada' };
+    }
     marcarPausaHumana(tenantId, remoteJid, deps.pausaHumanaMs ?? PAUSA_HUMANA_MS, deps.ahoraMs);
     return { accion: 'pausa_humana' };
   }
 
   if (!msg?.message) return { accion: 'ignorado_vacio' };
 
-  if (estaPausadoPorHumano(tenantId, remoteJid, deps.ahoraMs)) {
-    return { accion: 'ignorado_pausa_humana' };
-  }
-
   const texto = extraerTextoPlano(msg);
   if (!texto) return { accion: 'ignorado_sin_texto' };
+
+  if (estaPausadoPorHumano(tenantId, remoteJid, deps.ahoraMs)) {
+    if (/^\/(reanudar|bot)\b/i.test(texto)) {
+      pausasHumanas.delete(`${tenantId}::${remoteJid}`);
+    } else {
+      return { accion: 'ignorado_pausa_humana' };
+    }
+  }
 
   const remitenteLimpio = remoteJid.split('@')[0].replace(/\D/g, '');
   const tenantRepo = deps.tenantRepository;
@@ -92,7 +128,9 @@ export async function procesarMensajeSesionComercio({ tenantId, sock, msg, deps 
   const jidDuenoRaw = tenantRepo?.buscarIdentidadPorTenant?.(tenantId, 'whatsapp') || null;
   const jidDueno = jidDuenoRaw ? (jidDuenoRaw.includes('@') ? jidDuenoRaw : `${jidDuenoRaw}@s.whatsapp.net`) : null;
 
-  const respuesta = await procesador(texto, [], {
+  const historialReciente = deps.omitirHistorial ? [] : obtenerHistorial(remoteJid, { tenantId }).slice(-10);
+
+  const respuesta = await procesador(texto, historialReciente, {
     tenantId,
     chatId: remoteJid,
     controlUso: deps.controlUso || { autorizar: () => ({ permitido: true }), medir: () => ({ ok: true }), confirmarMedicion: () => true },
@@ -115,8 +153,15 @@ export async function procesarMensajeSesionComercio({ tenantId, sock, msg, deps 
       : undefined
   });
 
+  if (respuesta && !deps.omitirHistorial) {
+    try {
+      registrarIntercambio(remoteJid, texto, String(respuesta), { tenantId });
+    } catch {}
+  }
+
   if (respuesta && typeof sock?.sendMessage === 'function') {
-    await sock.sendMessage(remoteJid, { text: String(respuesta) }, { quoted: msg });
+    const enviado = await sock.sendMessage(remoteJid, { text: String(respuesta) }, { quoted: msg });
+    registrarIdEnviadoBot(enviado?.key?.id);
   }
 
   return { accion: 'respondido', rol, respuesta };
@@ -126,8 +171,8 @@ export async function iniciarSesionComercio(tenantId, deps = {}) {
   afirmarTenantId(tenantId);
   if (tenantId === TENANT_PROPIETARIO) throw new Error('El propietario usa la sesion principal.');
   const existente = sesiones.get(tenantId);
-  if (existente && existente.estado === 'conectado') {
-    return { ok: true, tenantId, estado: existente.estado, qr: null };
+  if (existente && ['conectado', 'iniciando', 'esperando_qr', 'reconectando'].includes(existente.estado)) {
+    return { ok: true, tenantId, estado: existente.estado, qr: existente.qr || null };
   }
 
   const baseDir = deps.dataDir || DATA_DIR;
@@ -166,6 +211,7 @@ export async function iniciarSesionComercio(tenantId, deps = {}) {
         setTimeout(() => { iniciarSesionComercio(tenantId, deps).catch(() => {}); }, 5000);
       } else {
         sesiones.delete(tenantId);
+        try { fs.rmSync(authDir, { recursive: true, force: true }); } catch {}
       }
     }
   });
@@ -188,7 +234,27 @@ export function obtenerEstadoSesionComercio(tenantId) {
   afirmarTenantId(tenantId);
   const info = sesiones.get(tenantId);
   if (!info) return { ok: true, tenantId, estado: 'inactiva', qr: null };
-  return { ok: true, tenantId, estado: info.estado, qr: info.qr, actualizadoEn: info.actualizadoEn };
+  return { ok: true, tenantId, estado: info.estado, qr: info.qr || null };
+}
+
+export async function iniciarSesionesComerciosExistentes(deps = {}) {
+  const baseDir = path.resolve(deps.dataDir || DATA_DIR);
+  const tenantsDir = path.join(baseDir, 'tenants');
+  if (!fs.existsSync(tenantsDir)) return [];
+  const iniciados = [];
+  for (const entry of fs.readdirSync(tenantsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const tenantId = entry.name;
+    const credsPath = path.join(tenantsDir, tenantId, 'wa_auth', 'creds.json');
+    if (!fs.existsSync(credsPath)) continue;
+    const t = deps.tenantRepository?.obtener?.(tenantId);
+    if (t && t.estado && t.estado !== 'activo') continue;
+    try {
+      await iniciarSesionComercio(tenantId, deps);
+      iniciados.push(tenantId);
+    } catch {}
+  }
+  return iniciados;
 }
 
 export async function cerrarSesionComercio(tenantId) {

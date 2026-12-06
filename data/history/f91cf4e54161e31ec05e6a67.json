@@ -1,0 +1,25 @@
+{
+  "resumen": null,
+  "mensajes": [
+    {
+      "role": "user",
+      "content": "quiero cita",
+      "ts": "2026-12-06T14:36:11.116Z"
+    },
+    {
+      "role": "assistant",
+      "content": "ok-cliente_final",
+      "ts": "2026-12-06T14:36:11.118Z"
+    },
+    {
+      "role": "user",
+      "content": "otra pregunta",
+      "ts": "2026-12-06T14:36:11.122Z"
+    },
+    {
+      "role": "assistant",
+      "content": "ok-cliente_final",
+      "ts": "2026-12-06T14:36:11.125Z"
+    }
+  ]
+}

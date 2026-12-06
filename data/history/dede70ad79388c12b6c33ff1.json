@@ -1,0 +1,15 @@
+{
+  "resumen": null,
+  "mensajes": [
+    {
+      "role": "user",
+      "content": "mis citas",
+      "ts": "2026-12-06T14:36:11.110Z"
+    },
+    {
+      "role": "assistant",
+      "content": "ok-usuario",
+      "ts": "2026-12-06T14:36:11.113Z"
+    }
+  ]
+}

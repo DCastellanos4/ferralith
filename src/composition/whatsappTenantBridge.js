@@ -11,6 +11,7 @@ import { tenantsHabilitados } from '../core/tenancy.js';
 import { normalizarMarkdownWhatsApp } from '../services/textFormatService.js';
 import { procesarComandoAutoservicio } from '../services/tenantSelfService.js';
 import { dispararExtraccionGrafoAsincrona } from '../services/knowledgeGraphAutoExtractor.js';
+import { obtenerHistorial, registrarIntercambio } from '../services/conversationHistoryService.js';
 
 export function crearPuenteWhatsAppTenants({ tenantRepository, limitesStore, quotaService, llmProvider, esPropietario, mcpRegistry, qdrantSecondBrain, memoryRepository } = {}) {
   const storeUso = quotaService || limitesStore;
@@ -62,9 +63,11 @@ export function crearPuenteWhatsAppTenants({ tenantRepository, limitesStore, quo
     const inbound = crearInboundDesdeWhatsApp({ msg, texto, remoteJid: jid });
     identidades.set(inbound,Object.freeze({canal:'whatsapp',identificador:jid}));
     let respuesta;
+    const historial = obtenerHistorial(jid, { tenantId: tid }).slice(-10);
     try {
-      respuesta = await (ensayo ? processor.procesarMensajeEnAmbito : processor.procesarMensajeEntrante)(inbound, { historial: [] });
+      respuesta = await (ensayo ? processor.procesarMensajeEnAmbito : processor.procesarMensajeEntrante)(inbound, { historial });
       if (typeof respuesta === 'string' && respuesta.trim()) {
+        try { registrarIntercambio(jid, texto, respuesta, { tenantId: tid }); } catch {}
         dispararExtraccionGrafoAsincrona(texto, respuesta, { tenantId: tid });
       }
     } catch {

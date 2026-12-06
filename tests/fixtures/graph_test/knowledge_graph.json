@@ -5,25 +5,25 @@
       "nombre": "Mama",
       "tipo": "persona",
       "metadata": {},
-      "actualizadoEn": "2026-12-04T10:40:48.718Z"
+      "actualizadoEn": "2026-12-06T14:36:16.862Z"
     },
     "regalo_30_eur": {
       "id": "regalo_30_eur",
       "nombre": "Regalo 30 EUR",
       "tipo": "gasto",
       "metadata": {},
-      "actualizadoEn": "2026-12-04T10:40:48.718Z"
+      "actualizadoEn": "2026-12-06T14:36:16.862Z"
     }
   },
   "aristas": [
     {
-      "id": "4194d76da7cd",
+      "id": "b376613df06f",
       "origen": "mama",
       "destino": "regalo_30_eur",
       "relacion": "destinataria_de",
       "peso": 1,
       "metadata": {},
-      "actualizadoEn": "2026-12-04T10:40:48.718Z"
+      "actualizadoEn": "2026-12-06T14:36:16.863Z"
     }
   ]
 }

@@ -5,6 +5,7 @@
  * Strict Policy: Zero Emojis.
  */
 
+import fs from 'node:fs';
 import { iniciarMonitorRecordatorios } from '../../../services/reminderService.js';
 import { iniciarMonitorMensajesProgramados, registrarIdWhatsApp } from '../../../services/scheduledMessageService.js';
 import { iniciarVigilanteProactivo } from '../../../monitors/proactiveAlerts.js';
@@ -25,6 +26,9 @@ import { iniciarProgramacionBackup } from '../../../services/backupScheduleServi
 import { mensajeErrorParaUsuario } from '../../../services/errorSanitizerService.js';
 import { drainAlerts, drainTenantAlerts, formatAlertText, peekAlerts } from '../../../services/alertQueueService.js';
 import { comprobarRecordatoriosCitas } from '../../../services/calendarService.js';
+import { listarSesionesComercioActivas } from './whatsappSessionManager.js';
+import { obtenerRefreshTokenTenant, PROVIDERS_GOOGLE } from '../../../services/tenantOAuthService.js';
+import { obtenerFichaComercio } from '../../../services/businessProfileService.js';
 import { checkAndHealContainers, inspectContainers, clasificarFalloDocker } from '../../../monitors/dockerMonitorService.js';
 import { checkAndPurgeIfExceeded } from '../../../system/diskStorageService.js';
 import { scanFail2banLog } from '../../../monitors/fail2banMonitorService.js';
@@ -204,7 +208,10 @@ export function inicializarServiciosProactivos({ enviarMensajeADavid, enviarMens
   iniciarMonitorMensajesProgramados(async (m) => {
     console.log(`[WhatsApp Programado] Despachando mensaje programado para +${m.numero}...`);
     try {
-      const res = await enviarMensajeWhatsApp(m.destinatarioJid, m.mensaje);
+      const payload = (m.mediaPath && fs.existsSync(m.mediaPath))
+        ? { video: fs.readFileSync(m.mediaPath), mimetype: 'video/mp4', caption: m.mensaje }
+        : m.mensaje;
+      const res = await enviarMensajeWhatsApp(m.destinatarioJid, payload);
       if (res.ok) {
         if (res.id) registrarIdWhatsApp(m.id, res.id);
         await enviarMensajeADavid(`[Ferralith - MENSAJE ENTREGADO]\n\nEl mensaje para el numero +${m.numero} ha sido transmitido con exito:\n"${m.mensaje}".`);
@@ -260,6 +267,31 @@ export function inicializarServiciosProactivos({ enviarMensajeADavid, enviarMens
       });
     } catch {
       // Silencioso si Google Calendar no esta conectado
+    }
+
+    // Recordatorios multi-tenant al cliente final (2h antes) desde el WhatsApp del propio comercio
+    for (const { tenantId, sock: sockComercio } of listarSesionesComercioActivas()) {
+      try {
+        const refreshToken = obtenerRefreshTokenTenant({ tenantId, provider: PROVIDERS_GOOGLE.calendar });
+        if (!refreshToken) continue;
+        const ficha = obtenerFichaComercio(tenantId);
+        const nombreComercio = ficha?.nombreComercio || 'tu centro';
+        await comprobarRecordatoriosCitas(
+          { minutosAntes: 120 },
+          {
+            tenantId,
+            refreshToken,
+            calendarId: 'primary',
+            onRecordatorio: async (ev) => {
+              const mTel = String(ev.descripcion || '').match(/Telefono:\s*\+?(\d{7,15})/i);
+              if (!mTel) return;
+              const jidCliente = `${mTel[1]}@s.whatsapp.net`;
+              const textoCliente = `Recordatorio de cita en ${nombreComercio}: hoy a las ${ev.horaLocal} (${ev.titulo}). Si necesitas cambiarla, responde a este mensaje.`;
+              await sockComercio.sendMessage(jidCliente, { text: textoCliente }).catch(() => {});
+            }
+          }
+        );
+      } catch {}
     }
   }, 2 * 60 * 1000);
 

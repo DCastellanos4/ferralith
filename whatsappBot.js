@@ -27,6 +27,7 @@ import {
   ejecutarWatchdogsSector2,
   inicializarServiciosProactivos as inicializarServiciosProactivosCore
 } from './src/adapters/inbound/whatsapp/proactiveMonitors.js';
+import { iniciarSesionesComerciosExistentes } from './src/adapters/inbound/whatsapp/whatsappSessionManager.js';
 import { procesarMediaEntrante } from './src/adapters/inbound/whatsapp/mediaProcessor.js';
 import { crearWhatsAppChannelAdapter } from './src/adapters/outbound/channels/whatsappChannelAdapter.js';
 import { normalizarMarkdownWhatsApp, limpiarTextoParaVoz } from './src/services/textFormatService.js';
@@ -334,6 +335,14 @@ export async function iniciarWhatsApp() {
         enviarMensajeWhatsApp,
         numeroDavidAutorizado: NUMERO_DAVID_AUTORIZADO
       });
+      iniciarSesionesComerciosExistentes({
+        dataDir: DATA_DIR,
+        onMensajeComercio: puenteWhatsAppTenants
+      }).then((ids) => {
+        if (ids.length > 0) console.log(`[WhatsApp Tenants] Sesiones rehidratadas: ${ids.join(', ')}`);
+      }).catch((err) => {
+        console.error('[WhatsApp Tenants] Error rehidratando sesiones:', err.message);
+      });
     }
   });
 
@@ -568,7 +577,9 @@ Prueba a decirme:
         if (textoExterno) {
           const outreachRes = handleOutreachLeadReply(remitenteLimpio, textoExterno, { dataDir: DATA_DIR });
           if (outreachRes?.matched) {
-            if (outreachRes.isOptOut) {
+            if (outreachRes.isAutoReply) {
+              console.log(`[Outreach WA] Autorrespuesta ignorada de ${outreachRes.lead.name} (+${remitenteLimpio})`);
+            } else if (outreachRes.isOptOut) {
               console.log(`[Outreach WA] Opt-out de ${outreachRes.lead.name} (+${remitenteLimpio})`);
               await sock.sendMessage(remoteJid, { text: 'Entendido, disculpa las molestias. No volveremos a escribirte.' }, { quoted: msg });
               await enviarMensajeADavid(`[OUTREACH OPT-OUT] ${outreachRes.lead.name} (${outreachRes.lead.city}, +${remitenteLimpio}) pidió no recibir más mensajes:\n"${textoExterno}"`);

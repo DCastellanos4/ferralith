@@ -3,9 +3,12 @@ import path from 'path';
 import Database from 'better-sqlite3';
 
 export const PROMO_VIDEO_FILENAME = 'ferralith_promo_spotify.mp4';
+const BOOKING_CTA = process.env.BOOKING_URL
+  ? `Agenda 10 min aquí y te lo dejamos conectado hoy: ${process.env.BOOKING_URL}`
+  : '¿Lo dejamos conectado en 10 min? Dime qué día y hora te va bien por aquí o escríbele a David (+34 635 60 56 05).';
 export const PROMO_VIDEO_CAPTION =
   'Aquí tienes un resumen rápido en 25 segundos de cómo funciona Ferralith.\n\n' +
-  'Si te encaja, David (+34 635 60 56 05) te lo deja listo en tu negocio para probarlo.';
+  BOOKING_CTA;
 
 function normalizeText(raw) {
   return String(raw || '')
@@ -127,6 +130,19 @@ export function handleOutreachLeadReply(
         matched: true,
         isOptOut: true,
         isRejected: true,
+        isInterested: false,
+        shouldSendVideo: false,
+        videoPath: null,
+        lead,
+      };
+    }
+
+    if (classification.isAutoReply) {
+      return {
+        matched: true,
+        isOptOut: false,
+        isRejected: false,
+        isAutoReply: true,
         isInterested: false,
         shouldSendVideo: false,
         videoPath: null,

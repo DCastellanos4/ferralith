@@ -319,7 +319,7 @@ function esDe(m, tenantId) {
   return duenoDe(m) === (tenantId || 'propietario');
 }
 
-export function programarMensaje({ numero, mensaje, minutosEnElFuturo = null, hora = null, fecha = null, inmediato = false, tenantId = undefined }, deps = {}) {
+export function programarMensaje({ numero, mensaje, mediaPath = null, minutosEnElFuturo = null, hora = null, fecha = null, inmediato = false, tenantId = undefined }, deps = {}) {
   if (!mensaje || !String(mensaje).trim()) {
     return { ok: false, error: 'Debe especificar el texto del mensaje a enviar.' };
   }
@@ -386,6 +386,7 @@ export function programarMensaje({ numero, mensaje, minutosEnElFuturo = null, ho
     intentos: 0,
     ultimoError: null,
     whatsappId: null,
+    mediaPath: mediaPath || null,
     creadoEn: new Date().toISOString(),
     ...(tenantId && tenantId !== 'propietario' ? { tenantId: String(tenantId) } : {})
   };
