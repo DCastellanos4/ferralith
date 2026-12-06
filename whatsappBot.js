@@ -14,6 +14,7 @@ import { config } from './src/config/config.js';
 import { DATA_DIR } from './src/config/paths.js';
 import { tenantsHabilitados } from './src/core/tenancy.js';
 import { provisionarTenant } from './src/services/tenantProvisioningService.js';
+import { guardarFichaComercio } from './src/services/businessProfileService.js';
 import { handleOutreachLeadReply, markOutreachPromoVideoSent, PROMO_VIDEO_CAPTION } from './src/services/outreachReplyService.js';
 // El bot (capa de canal) ya no importa el cerebro: traduce cada mensaje de
 // Baileys al puerto de entrada InboundMessage y lo entrega al procesador
@@ -552,6 +553,9 @@ export async function procesarMensajesEntrantes(sock, { messages, type }, deps =
               quotaService: contenedorCompartido.quotaService,
               qdrantSecondBrain: contenedorCompartido.qdrantSecondBrain
             });
+            try {
+              guardarFichaComercio(slug, { nombreComercial: nombreOrg }, { store: p?.businessProfileStore });
+            } catch {}
 
             const basePublica = (process.env.DAVIS_PUBLIC_URL || process.env.PUBLIC_BASE_URL || '').replace(/\/+$/, '');
             const qrSecret = process.env.OAUTH_STATE_SECRET || process.env.MEMORY_ENCRYPTION_KEY || process.env.API_TOKEN || config.apiToken || '';
