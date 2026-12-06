@@ -360,15 +360,17 @@ export function inicializarServiciosProactivos({ enviarMensajeADavid, enviarMens
     }
   }, 5 * 60 * 1000);
 
-  // 9. Watchdog de seguridad Fail2ban (cada 30 segundos)
-  const fail2banState = { offset: 0, deduplicationCache: new Map() };
-  setInterval(async () => {
-    try {
-      await scanFail2banLog('/var/log/fail2ban.log', fail2banState);
-    } catch {
-      // Ignorar si el fichero no esta presente en sistemas no Linux
-    }
-  }, 30 * 1000);
+  // 9. Watchdog de seguridad Fail2ban (desactivado por defecto para evitar spam de WhatsApp; activar con FERRALITH_FAIL2BAN_ALERTS=1)
+  if (process.env.FERRALITH_FAIL2BAN_ALERTS === '1') {
+    const fail2banState = { offset: 0, deduplicationCache: new Map() };
+    setInterval(async () => {
+      try {
+        await scanFail2banLog('/var/log/fail2ban.log', fail2banState);
+      } catch {
+        // Ignorar si el fichero no esta presente en sistemas no Linux
+      }
+    }, 30 * 1000);
+  }
 
   // 10. Watchdog de trafico de red y picos de ancho de banda (cada 30 segundos)
   setInterval(async () => {
