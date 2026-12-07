@@ -414,3 +414,43 @@ test('9. Router LLM usa routerModel rapido cuando se configura', async () => {
   assert.strictEqual(modeloRecibido, 'llama-3.1-8b-instant');
   assert.strictEqual(res.intencion, 'calendario');
 });
+
+test('10. Horario partido (10-14 y 17-20) y domingo cerrado en buscarHuecosLibres + parser onboarding', async () => {
+  const { parsearHorarioComercio, parsearOnboardingComercioTexto } = await import('../../src/services/businessProfileService.js');
+  const h = parsearHorarioComercio('L-V 10:00-14:00 y 17:00-20:00');
+  assert.deepEqual(h.diasLaborales, [1, 2, 3, 4, 5]);
+  assert.strictEqual(h.tramosHorarios.length, 2);
+
+  const fichaTxt = parsearOnboardingComercioTexto('Calle Sol 33 28300 Aranjuez\nAbrimos L-V 10:00-14:00 y 17:00-20:00\nCorte de pelo 30min 15EUR', 'Melodia');
+  assert.strictEqual(fichaTxt.ubicacion, 'Calle Sol 33 28300 Aranjuez');
+  assert.strictEqual(fichaTxt.servicios[0].duracionMin, 30);
+  assert.strictEqual(fichaTxt.servicios[0].precio, '15EUR');
+
+  const depsMock = {
+    accessToken: 'tok-test',
+    now: new Date('2026-12-06T08:00:00.000Z').getTime(),
+    fetchFn: async () => ({ ok: true, json: async () => ({ items: [] }) })
+  };
+  // 2026-12-06 es domingo -> cerrado
+  const resDom = await buscarHuecosLibres({
+    fecha: '2026-12-06',
+    duracionMinutos: 30,
+    diasLaborales: h.diasLaborales,
+    tramosHorarios: h.tramosHorarios
+  }, depsMock);
+  assert.strictEqual(resDom.ok, true);
+  assert.strictEqual(resDom.huecos.length, 0);
+
+  // 2026-12-07 es lunes -> devuelve exactamente 2 tramos (sin hueco a las 14:00-17:00)
+  const resLun = await buscarHuecosLibres({
+    fecha: '2026-12-07',
+    duracionMinutos: 30,
+    diasLaborales: h.diasLaborales,
+    tramosHorarios: h.tramosHorarios
+  }, depsMock);
+  assert.strictEqual(resLun.huecos.length, 2);
+  assert.match(resLun.huecos[0].inicioLocal, /10:00/);
+  assert.match(resLun.huecos[0].finLocal, /14:00/);
+  assert.match(resLun.huecos[1].inicioLocal, /17:00/);
+  assert.match(resLun.huecos[1].finLocal, /20:00/);
+});

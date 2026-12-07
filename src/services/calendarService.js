@@ -363,6 +363,8 @@ export async function buscarHuecosLibres({
   duracionMinutos = 60,
   horaInicioLaboral = 9,
   horaFinLaboral = 20,
+  diasLaborales = null,
+  tramosHorarios = null,
   calendarId
 } = {}, deps = {}) {
   const apiKey = getGoogleApiKey(deps);
@@ -378,9 +380,24 @@ export async function buscarHuecosLibres({
   }
 
   const durMs = Math.max(15, Number(duracionMinutos) || 60) * 60 * 1000;
+  if (Array.isArray(diasLaborales) && diasLaborales.length > 0) {
+    const diaSemana = new Date(`${ymd}T12:00:00Z`).getUTCDay();
+    if (!diasLaborales.includes(diaSemana)) {
+      return { ok: true, fecha: ymd, duracionMinutos: Math.floor(durMs / 60000), huecos: [], fuente: 'google', cerrado: true };
+    }
+  }
   const offset = obtenerOffsetMadridMs(ymd);
-  const inicioJornadaMs = new Date(`${ymd}T${String(horaInicioLaboral).padStart(2, '0')}:00:00.000Z`).getTime() - offset;
-  const finJornadaMs = new Date(`${ymd}T${String(horaFinLaboral).padStart(2, '0')}:00:00.000Z`).getTime() - offset;
+  const inicioDiaMs = new Date(`${ymd}T00:00:00.000Z`).getTime() - offset;
+  const ventanas = Array.isArray(tramosHorarios) && tramosHorarios.length > 0
+    ? tramosHorarios
+        .filter((t) => Number.isFinite(t?.iniMin) && Number.isFinite(t?.finMin) && t.finMin > t.iniMin)
+        .map((t) => ({ iniMs: inicioDiaMs + t.iniMin * 60 * 1000, finMs: inicioDiaMs + t.finMin * 60 * 1000 }))
+    : [{
+        iniMs: new Date(`${ymd}T${String(horaInicioLaboral).padStart(2, '0')}:00:00.000Z`).getTime() - offset,
+        finMs: new Date(`${ymd}T${String(horaFinLaboral).padStart(2, '0')}:00:00.000Z`).getTime() - offset
+      }];
+  const inicioJornadaMs = Math.min(...ventanas.map((v) => v.iniMs));
+  const finJornadaMs = Math.max(...ventanas.map((v) => v.finMs));
 
   const res = await consultarEventos({ desde: ymd, hasta: ymd, calendarId }, deps);
   if (!res.ok) return res;
@@ -401,29 +418,31 @@ export async function buscarHuecosLibres({
   const ahoraMs = obtenerAhoraMs(deps);
   const ahoraRedondeadoMs = Math.ceil(ahoraMs / (15 * 60 * 1000)) * (15 * 60 * 1000);
   const huecos = [];
-  let cursor = Math.max(inicioJornadaMs, ahoraRedondeadoMs);
-
-  for (const bloque of ocupados) {
-    if (bloque.ini - cursor >= durMs) {
+  for (const v of ventanas) {
+    let cursor = Math.max(v.iniMs, ahoraRedondeadoMs);
+    for (const bloque of ocupados) {
+      if (bloque.fin <= cursor) continue;
+      if (bloque.ini >= v.finMs) break;
+      if (bloque.ini - cursor >= durMs) {
+        huecos.push({
+          inicio: new Date(cursor).toISOString(),
+          fin: new Date(bloque.ini).toISOString(),
+          inicioLocal: formatearFechaHoraMadrid(cursor),
+          finLocal: formatearFechaHoraMadrid(bloque.ini),
+          minutosDisponibles: Math.floor((bloque.ini - cursor) / 60000)
+        });
+      }
+      if (bloque.fin > cursor) cursor = Math.min(bloque.fin, v.finMs);
+    }
+    if (v.finMs - cursor >= durMs) {
       huecos.push({
         inicio: new Date(cursor).toISOString(),
-        fin: new Date(bloque.ini).toISOString(),
+        fin: new Date(v.finMs).toISOString(),
         inicioLocal: formatearFechaHoraMadrid(cursor),
-        finLocal: formatearFechaHoraMadrid(bloque.ini),
-        minutosDisponibles: Math.floor((bloque.ini - cursor) / 60000)
+        finLocal: formatearFechaHoraMadrid(v.finMs),
+        minutosDisponibles: Math.floor((v.finMs - cursor) / 60000)
       });
     }
-    if (bloque.fin > cursor) cursor = bloque.fin;
-  }
-
-  if (finJornadaMs - cursor >= durMs) {
-    huecos.push({
-      inicio: new Date(cursor).toISOString(),
-      fin: new Date(finJornadaMs).toISOString(),
-      inicioLocal: formatearFechaHoraMadrid(cursor),
-      finLocal: formatearFechaHoraMadrid(finJornadaMs),
-      minutosDisponibles: Math.floor((finJornadaMs - cursor) / 60000)
-    });
   }
 
   return { ok: true, fecha: ymd, duracionMinutos: Math.floor(durMs / 60000), huecos, fuente: 'google' };

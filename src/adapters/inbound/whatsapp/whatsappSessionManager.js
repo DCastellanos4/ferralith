@@ -211,7 +211,7 @@ export async function iniciarSesionComercio(tenantId, deps = {}) {
         const jidDuenoRaw = deps.tenantRepository?.buscarIdentidadPorTenant?.(tenantId, 'whatsapp') || null;
         const jidDueno = jidDuenoRaw ? (jidDuenoRaw.includes('@') ? jidDuenoRaw : `${jidDuenoRaw}@s.whatsapp.net`) : null;
         if (jidDueno) {
-          sock.sendMessage(jidDueno, { text: 'WhatsApp del negocio conectado correctamente. Ya estoy atendiendo tus citas por aqui.' })
+          sock.sendMessage(jidDueno, { text: 'WhatsApp del negocio conectado correctamente. Paso final: escribe desde otro movil a este numero "¿Teneis hueco manana?" para comprobarlo.' })
             .then((env) => registrarIdEnviadoBot(env?.key?.id))
             .catch(() => {});
         }
@@ -301,16 +301,43 @@ export function generarSvgQr(texto, tamanoPx = 280) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${tamanoPx}" height="${tamanoPx}" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="#ffffff"/><g fill="#000000">${rects.join('')}</g></svg>`;
 }
 
-export function renderizarPaginaQrComercio(tenantId, info = {}) {
+export function renderizarPaginaQrComercio(tenantId, info = {}, sig = '') {
   const tidSeguro = String(tenantId || '').replace(/[<>&"]/g, '');
+  const sigSeguro = String(sig || '').replace(/[^a-zA-Z0-9_-]/g, '');
   const estado = info?.estado || 'inactiva';
   const conectado = estado === 'conectado';
-  const svg = (!conectado && info?.qr) ? generarSvgQr(info.qr, 280) : '';
+  const qrVal = (!conectado && info?.qr) ? String(info.qr) : '';
+  const svg = qrVal ? generarSvgQr(qrVal, 260) : '';
   const cuerpo = conectado
-    ? '<p style="color:#059669;font-weight:600;">WhatsApp conectado correctamente. Ya puedes cerrar esta ventana.</p>'
+    ? '<p class="ok">WhatsApp conectado correctamente. Ya puedes cerrar esta ventana.</p><a class="btn" href="https://wa.me/34711222006">Volver a Ferralith en WhatsApp</a>'
     : (svg
-      ? `<p>Escanea este codigo QR desde WhatsApp en tu movil (Ajustes &gt; Dispositivos vinculados &gt; Vincular dispositivo):</p><div style="margin:20px auto;display:inline-block;padding:12px;background:#fff;border:1px solid #cbd5e1;border-radius:12px;">${svg}</div>`
-      : `<p>Estado actual: <strong>${estado}</strong>. Esperando codigo QR (se actualiza automaticamente cada 5 segundos)...</p>`);
-  const refreshSeg = svg ? 20 : 3;
-  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${conectado ? '' : `<meta http-equiv="refresh" content="${refreshSeg}">`}<title>Vincular WhatsApp - ${tidSeguro}</title></head><body style="font-family:system-ui,sans-serif;text-align:center;padding:36px 16px;background:#f8fafc;color:#0f172a;"><h2>Vincular WhatsApp (${tidSeguro})</h2>${cuerpo}</body></html>`;
+      ? `<p class="sub">Escanea este codigo QR con el WhatsApp de tu negocio (Ajustes &gt; Dispositivos vinculados &gt; Vincular dispositivo):</p><div class="qr-box">${svg}</div>`
+      : `<p class="sub">Estado actual: <strong>${estado}</strong>. Generando codigo QR...</p>`);
+  const scriptPoll = (conectado || !sigSeguro) ? '' : `<script>
+let lastQr=${JSON.stringify(qrVal)};
+let lastEstado=${JSON.stringify(estado)};
+setInterval(async()=>{try{
+  const r=await fetch('/whatsapp/qr?tenantId='+encodeURIComponent(${JSON.stringify(tidSeguro)})+'&sig='+encodeURIComponent(${JSON.stringify(sigSeguro)})+'&format=json');
+  if(!r.ok)return;
+  const d=await r.json();
+  if(d.estado==='conectado'){location.reload();return;}
+  if(d.qr!==lastQr||d.estado!==lastEstado){
+    lastQr=d.qr||'';lastEstado=d.estado||'';
+    const el=document.getElementById('qrBody');
+    if(d.qrSvg){el.innerHTML='<p class="sub">Escanea este codigo QR con el WhatsApp de tu negocio (Ajustes &gt; Dispositivos vinculados &gt; Vincular dispositivo):</p><div class="qr-box">'+d.qrSvg+'</div>';}
+    else{el.innerHTML='<p class="sub">Estado actual: <strong>'+lastEstado+'</strong>. Generando codigo QR...</p>';}
+  }
+}catch{}},3000);
+</script>`;
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ferralith - Vincular WhatsApp</title><style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#1D1A17;color:#E8E0D0;font-family:system-ui,-apple-system,sans-serif;padding:24px}
+.card{max-width:440px;width:100%;background:#34302B;border:1px solid rgba(232,224,208,.14);border-left:4px solid #CF7A45;border-radius:12px;padding:28px 24px;text-align:center}
+.logo{width:44px;height:44px;margin-bottom:10px}
+h2{margin:0 0 12px;font-size:22px;color:#E8E0D0}
+.tag{font:600 12px/1 ui-monospace,monospace;letter-spacing:.1em;color:#CF7A45;text-transform:uppercase;margin-bottom:14px}
+.sub{color:#A59C8E;font-size:15px;line-height:1.5;margin:0 0 18px}
+.qr-box{display:inline-block;padding:12px;background:#fff;border-radius:12px;border:2px solid #CF7A45}
+.ok{color:#CF7A45;font-weight:700;font-size:16px;margin:16px 0}
+.btn{display:inline-block;margin-top:8px;padding:11px 18px;background:#CF7A45;color:#1D1A17;font-weight:700;text-decoration:none;border-radius:8px}
+</style></head><body><div class="card"><svg class="logo" viewBox="0 0 96 96" aria-hidden="true"><polygon points="48,6 86,28 86,36 10,60 10,28" fill="#E8E0D0"/><polygon points="10,66 86,42 86,68 48,90 10,68" fill="#E8E0D0"/><polygon points="10,60 86,36 86,42 10,66" fill="#CF7A45"/></svg><div class="tag">Ferralith</div><h2>Vincular WhatsApp (${tidSeguro})</h2><div id="qrBody">${cuerpo}</div></div>${scriptPoll}</body></html>`;
 }

@@ -8,9 +8,14 @@
  * Strict Policy: Zero Emojis.
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
 import { PLANES, NOMBRES_PLANES, esNombrePlanValido } from './tenantQuotaService.js';
-import { afirmarTenantId, TENANT_PROPIETARIO } from '../core/tenancy.js';
+import { afirmarTenantId, TENANT_PROPIETARIO, rutaDatosTenant } from '../core/tenancy.js';
 import { enqueueAlert } from './alertQueueService.js';
+import { obtenerFichaComercio, esFichaComercioCompleta } from './businessProfileService.js';
+import { estadoConexionGoogleTenant, generarUrlsOnboardingTenant } from './tenantOAuthService.js';
+import { DATA_DIR } from '../config/paths.js';
 
 /**
  * Genera el resumen textual del estado de cuota y consumo de un tenant.
@@ -55,27 +60,56 @@ export function consultarCuotaTexto(tenantId, deps = {}) {
  * @returns {string}
  */
 export function listarPlanesTexto() {
+  const fmt = (p) => Number(p.tokensDia).toLocaleString('es-ES');
   return [
     'Planes disponibles en Ferralith:',
     '',
     '* DEMO:',
-    '  - Cuota: 15.000 tokens/dia',
-    '  - Velocidad: 5 peticiones/minuto',
-    '  - Acceso: Asistente basico y Second Brain personal',
+    `  - Cuota: ${fmt(PLANES.demo)} tokens/dia`,
+    `  - Velocidad: ${PLANES.demo.peticionesMinuto} peticiones/minuto`,
+    '  - Acceso: Asistente WhatsApp, ficha del negocio y Google Calendar',
     '',
     '* CLIENTE (Recomendado):',
-    '  - Cuota: 100.000 tokens/dia',
-    '  - Velocidad: 15 peticiones/minuto',
-    '  - Acceso: Citas, finanzas, habitos, notas y RAG contextual',
+    `  - Cuota: ${fmt(PLANES.cliente)} tokens/dia`,
+    `  - Velocidad: ${PLANES.cliente.peticionesMinuto} peticiones/minuto`,
+    '  - Acceso: Recepcion 24/7, citas, recordatorios 2h antes y QR propio',
     '',
     '* STAFF:',
-    '  - Cuota: 500.000 tokens/dia',
-    '  - Velocidad: 60 peticiones/minuto',
-    '  - Acceso: Alta concurrencia y flujo continuo',
+    `  - Cuota: ${fmt(PLANES.staff)} tokens/dia`,
+    `  - Velocidad: ${PLANES.staff.peticionesMinuto} peticiones/minuto`,
+    '  - Acceso: Alto volumen y varios negocios',
     '',
     'Para solicitar o actualizar tu plan escribe:',
     '/upgrade <nombre_plan>   (ejemplo: /upgrade cliente)'
   ].join('\n');
+}
+
+export function consultarEstadoOnboardingTexto(tenantId, deps = {}) {
+  if (!tenantId || tenantId === TENANT_PROPIETARIO) {
+    return 'Cuenta de propietario activa (acceso completo sin onboarding de comercio).';
+  }
+  const ficha = obtenerFichaComercio(tenantId, { store: deps.businessProfileStore });
+  const fichaOk = esFichaComercioCompleta(ficha);
+  const estadoGoogle = estadoConexionGoogleTenant({ tenantId }, {
+    store: deps.oauthTokenStore,
+    dataDir: deps.dataDirOAuth || deps.dataDir,
+    encryptionKey: deps.oauthEncryptionKey || process.env.OAUTH_ENCRYPTION_KEY || process.env.MEMORY_ENCRYPTION_KEY || ''
+  });
+  const baseDir = deps.dataDir || DATA_DIR;
+  const credsPath = path.join(rutaDatosTenant(baseDir, tenantId, 'wa_auth'), 'creds.json');
+  const waOk = fs.existsSync(credsPath);
+  const { calUrl, qrUrl } = generarUrlsOnboardingTenant({ tenantId, baseUrl: deps.publicUrlOAuth });
+
+  const lineas = [
+    `Estado de configuracion (${ficha?.nombreComercio || tenantId}):`,
+    `1. Ficha del negocio: ${fichaOk ? '[OK] Completa' : '[PENDIENTE] Enviame direccion, horario y servicios (ej: Calle Sol 33, L-V 10:00-20:00, Corte 30min 15EUR)'}`,
+    `2. Google Calendar: ${estadoGoogle.calendar ? '[OK] Conectado' : `[PENDIENTE] ${calUrl || 'Solicita enlace a soporte'}`}`,
+    `3. WhatsApp del negocio: ${waOk ? '[OK] Conectado' : `[PENDIENTE] ${qrUrl || 'Solicita QR a soporte'}`}`
+  ];
+  if (fichaOk && estadoGoogle.calendar && waOk) {
+    lineas.push('', 'Todo listo. Escribe desde otro movil a tu numero de negocio "¿Teneis hueco manana?" para probarlo.');
+  }
+  return lineas.join('\n');
 }
 
 /**
@@ -145,6 +179,11 @@ export function procesarComandoAutoservicio(texto, deps = {}) {
   // /planes o /precios
   if (t === '/planes' || t === '/plan' || t === '/precios' || t === 'planes') {
     return listarPlanesTexto();
+  }
+
+  // /estado o /config
+  if (t === '/estado' || t === '/config' || t === '/configuracion') {
+    return consultarEstadoOnboardingTexto(deps.tenantId || TENANT_PROPIETARIO, deps);
   }
 
   // /upgrade <plan> o /cambiar-plan <plan>

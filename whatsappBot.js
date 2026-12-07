@@ -624,23 +624,20 @@ export async function procesarMensajesEntrantes(sock, { messages, type }, deps =
               guardarFichaComercio(slug, { nombreComercial: nombreOrg }, { store: p?.businessProfileStore });
             } catch {}
 
-            const basePublica = (process.env.DAVIS_PUBLIC_URL || process.env.PUBLIC_BASE_URL || '').replace(/\/+$/, '');
-            const qrSecret = process.env.OAUTH_STATE_SECRET || process.env.MEMORY_ENCRYPTION_KEY || process.env.API_TOKEN || config.apiToken || '';
-            const sigQr = qrSecret ? crypto.createHmac('sha256', qrSecret).update(`qr:${slug}`).digest('hex').slice(0, 24) : '';
-            const calUrl = basePublica ? `${basePublica}/oauth/google/start?tenantId=${encodeURIComponent(slug)}&servicio=calendar` : null;
-            const qrUrl = (basePublica && sigQr) ? `${basePublica}/whatsapp/qr?tenantId=${encodeURIComponent(slug)}&sig=${sigQr}` : null;
-            const bloqueEnlaces = (calUrl || qrUrl)
-              ? `\n\nPasos para conectar tu negocio:${calUrl ? `\n1. Conecta tu Google Calendar: ${calUrl}` : ''}${qrUrl ? `\n2. Vincula el WhatsApp de tu negocio (abre desde el PC y escanea el QR): ${qrUrl}` : ''}`
-              : '';
-
-            const mensajeBienvenida = `Bienvenido a Ferralith, ${nombreOrg}.
-
-Tu cuenta privada ha sido activada con exito.
-- Identificador de cuenta: ${slug}
-- Plan: Demo (${prov.cuotaDiaria} tokens/dia)${bloqueEnlaces}
-
-Ya puedes gestionar tus citas y configurar los servicios de tu negocio en este chat.
-Ejemplo para configurar tu ficha: "Calle Sol 33, L-V 10:00-20:00, Corte de pelo 30min 15EUR"`;
+            const mensajeBienvenida = [
+              `Bienvenido a Ferralith, ${nombreOrg}.`,
+              '',
+              `Cuenta activada (Plan Demo: ${prov.cuotaDiaria.toLocaleString('es-ES')} tokens/dia).`,
+              '',
+              'Paso 1/3 - Configura tu negocio en un solo mensaje con:',
+              '- Direccion del local',
+              '- Horario de apertura',
+              '- Servicios, duracion y precio',
+              '',
+              'Ejemplo: "Calle Sol 33, L-V 10:00-14:00 y 17:00-20:00, Corte de pelo 30min 15EUR"',
+              '',
+              '(Escribe /estado en cualquier momento para ver tus enlaces de Calendar y QR.)'
+            ].join('\n');
 
             await sock.sendMessage(remoteJid, { text: mensajeBienvenida }, { quoted: msg });
             console.log(`[WhatsApp Onboarding] Tenant "${slug}" (${nombreOrg}) registrado exitosamente para +${remitenteLimpio}.`);

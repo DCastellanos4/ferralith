@@ -12,6 +12,9 @@ import { normalizarMarkdownWhatsApp } from '../services/textFormatService.js';
 import { procesarComandoAutoservicio } from '../services/tenantSelfService.js';
 import { dispararExtraccionGrafoAsincrona } from '../services/knowledgeGraphAutoExtractor.js';
 import { obtenerHistorial, registrarIntercambio } from '../services/conversationHistoryService.js';
+import { obtenerFichaComercio, guardarFichaComercio, formatearFichaParaPrompt, parsearOnboardingComercioTexto, esFichaComercioCompleta } from '../services/businessProfileService.js';
+import { generarUrlsOnboardingTenant } from '../services/tenantOAuthService.js';
+import { DATA_DIR } from '../config/paths.js';
 
 export function crearPuenteWhatsAppTenants({ tenantRepository, limitesStore, quotaService, llmProvider, esPropietario, mcpRegistry, qdrantSecondBrain, memoryRepository, businessProfileStore, oauthTokenStore, oauthEncryptionKey, googleClientId, publicUrlOAuth } = {}) {
   const storeUso = quotaService || limitesStore;
@@ -56,7 +59,12 @@ export function crearPuenteWhatsAppTenants({ tenantRepository, limitesStore, quo
     const respuestaAutoservicio = procesarComandoAutoservicio(texto, {
       tenantId: tid,
       quotaService: storeUso,
-      tenantRepository
+      tenantRepository,
+      businessProfileStore,
+      oauthTokenStore,
+      oauthEncryptionKey,
+      publicUrlOAuth,
+      dataDir: DATA_DIR
     });
     if (respuestaAutoservicio) {
       try {
@@ -65,6 +73,41 @@ export function crearPuenteWhatsAppTenants({ tenantRepository, limitesStore, quo
         console.error('[WhatsApp Tenant] No se pudo entregar la respuesta de autoservicio.');
       }
       return handled;
+    }
+
+    if (businessProfileStore && !/^\/(saltar|omitir)\b/i.test(texto)) {
+      const fichaActual = obtenerFichaComercio(tid, { store: businessProfileStore });
+      if (!esFichaComercioCompleta(fichaActual)) {
+        const parsed = parsearOnboardingComercioTexto(texto, fichaActual?.nombreComercio || '');
+        const tieneDatos = Boolean(parsed.ubicacion || parsed.horarioTexto || (Array.isArray(parsed.servicios) && parsed.servicios.length > 0));
+        if (tieneDatos) {
+          const guardada = guardarFichaComercio(tid, parsed, { store: businessProfileStore });
+          if (guardada.ok && esFichaComercioCompleta(guardada.ficha)) {
+            const { calUrl } = generarUrlsOnboardingTenant({ tenantId: tid, baseUrl: publicUrlOAuth });
+            const msgPaso2 = [
+              'Ficha guardada:',
+              formatearFichaParaPrompt(guardada.ficha),
+              '',
+              calUrl ? `Paso 2/3 - Conecta tu Google Calendar en 1 clic:\n${calUrl}` : 'Paso 2/3 - Escribe /estado para ver tu enlace de Google Calendar.',
+              '(Si necesitas corregir algo, indicalo; cuando termines Calendar, te enviaremos el QR de tu WhatsApp.)'
+            ].join('\n');
+            await crearWhatsAppChannelAdapter(sock).enviarTexto(jid, msgPaso2).catch(() => {});
+            return handled;
+          }
+          if (guardada.ok) {
+            const falta = [
+              !guardada.ficha.ubicacion ? 'direccion' : null,
+              !guardada.ficha.horarioTexto ? 'horario' : null,
+              !(guardada.ficha.servicios?.length > 0) ? 'servicios con duracion y precio' : null
+            ].filter(Boolean).join(', ');
+            await crearWhatsAppChannelAdapter(sock).enviarTexto(
+              jid,
+              `Datos guardados parcialmente. Aun falta: ${falta}.\nEjemplo: "Calle Sol 33, L-V 10:00-14:00 y 17:00-20:00, Corte de pelo 30min 15EUR"`
+            ).catch(() => {});
+            return handled;
+          }
+        }
+      }
     }
 
     const inbound = crearInboundDesdeWhatsApp({ msg, texto, remoteJid: jid });

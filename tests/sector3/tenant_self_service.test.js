@@ -39,7 +39,7 @@ test('TenantSelfService: consultarCuotaTexto para propietario es ilimitado', () 
 test('TenantSelfService: listarPlanesTexto devuelve catalogo de planes completo', () => {
   const catalogo = listarPlanesTexto();
   assert.match(catalogo, /DEMO:/);
-  assert.match(catalogo, /15\.000 tokens\/dia/);
+  assert.match(catalogo, /50\.000 tokens\/dia/);
   assert.match(catalogo, /CLIENTE/);
   assert.match(catalogo, /100\.000 tokens\/dia/);
   assert.match(catalogo, /STAFF:/);

@@ -13,8 +13,8 @@ import {
   buscarHuecosLibres,
   listarCalendarios
 } from '../../services/calendarService.js';
-import { obtenerRefreshTokenTenant, generarEnlaceGoogleOAuth, estadoConexionGoogleTenant, PROVIDERS_GOOGLE } from '../../services/tenantOAuthService.js';
-import { guardarFichaComercio, obtenerFichaComercio, formatearFichaParaPrompt } from '../../services/businessProfileService.js';
+import { obtenerRefreshTokenTenant, generarEnlaceGoogleOAuth, estadoConexionGoogleTenant, generarUrlsOnboardingTenant, firmarEnlacePublico, PROVIDERS_GOOGLE } from '../../services/tenantOAuthService.js';
+import { guardarFichaComercio, obtenerFichaComercio, formatearFichaParaPrompt, parsearHorarioComercio } from '../../services/businessProfileService.js';
 
 export function depsCalendarioDe(opciones = {}, args = {}) {
   const esTenantExterno = Boolean(opciones.tenantId && opciones.tenantId !== 'propietario');
@@ -114,14 +114,9 @@ export function crearManejadoresCalendario() {
       if (!tenantId || tenantId === 'propietario') {
         return 'El propietario ya usa la sesion principal de WhatsApp.';
       }
-      const basePublica = (opciones.publicUrlOAuth || process.env.DAVIS_PUBLIC_URL || '').replace(/\/+$/, '');
-      const qrSecret = process.env.OAUTH_STATE_SECRET || process.env.MEMORY_ENCRYPTION_KEY || process.env.API_TOKEN || '';
-      if (!basePublica || !qrSecret) {
-        return 'No se pudo generar el enlace publico del QR en este momento.';
-      }
-      const sigQr = crypto.createHmac('sha256', qrSecret).update(`qr:${tenantId}`).digest('hex').slice(0, 24);
-      const urlQr = `${basePublica}/whatsapp/qr?tenantId=${encodeURIComponent(tenantId)}&sig=${sigQr}`;
-      return `Abre este enlace desde el ordenador y escanea el QR con el WhatsApp de tu negocio (Ajustes > Dispositivos vinculados > Vincular dispositivo):\n${urlQr}\n[INSTRUCCION: Incluye literalmente esa URL completa en tu respuesta al usuario.]`;
+      const { qrUrl } = generarUrlsOnboardingTenant({ tenantId, baseUrl: opciones.publicUrlOAuth });
+      if (!qrUrl) return 'No se pudo generar el enlace publico del QR en este momento.';
+      return `Abre este enlace desde el ordenador y escanea el QR con el WhatsApp de tu negocio (Ajustes > Dispositivos vinculados > Vincular dispositivo):\n${qrUrl}\n[INSTRUCCION: Incluye literalmente esa URL completa en tu respuesta al usuario.]`;
     },
     conectar_google: (args, opciones) => {
       const tenantId = opciones.tenantId || 'propietario';
@@ -141,8 +136,9 @@ export function crearManejadoresCalendario() {
       });
       if (!res.ok) return res.error || 'No se pudo generar el enlace de conexion de Google.';
       const basePublica = (opciones.publicUrlOAuth || process.env.DAVIS_PUBLIC_URL || '').replace(/\/+$/, '');
+      const sigCal = firmarEnlacePublico('oauth', tenantId);
       const urlMostrar = basePublica
-        ? `${basePublica}/oauth/google/start?tenantId=${encodeURIComponent(tenantId)}&servicio=${encodeURIComponent(res.servicio)}`
+        ? `${basePublica}/oauth/google/start?tenantId=${encodeURIComponent(tenantId)}&servicio=${encodeURIComponent(res.servicio)}${sigCal ? `&sig=${sigCal}` : ''}`
         : res.url;
       const ya = servicio === 'gmail' ? estado.gmail : (servicio === 'ambos' ? (estado.calendar && estado.gmail) : estado.calendar);
       return `${ya ? 'Ya tienes Google conectado, pero puedes reautorizarlo aqui' : 'Pulsa este enlace para conectar tu Google en 1 clic'} (${res.servicio}):\n${urlMostrar}\n[INSTRUCCION: Incluye literalmente esa URL completa en tu respuesta al usuario para que pueda pulsarla.]`;
@@ -181,12 +177,15 @@ export function crearManejadoresCalendario() {
     },
     buscar_huecos_libres: async (args, opciones) => {
       const ficha = opciones.tenantId ? obtenerFichaComercio(opciones.tenantId, { store: opciones.businessProfileStore }) : null;
+      const horarioParsed = ficha?.horarioTexto ? parsearHorarioComercio(ficha.horarioTexto) : null;
       const res = await buscarHuecosLibres({
         fecha: args.fecha,
         desde: args.desde,
         duracionMinutos: args.duracionMinutos,
         horaInicioLaboral: args.horaInicioLaboral ?? ficha?.horaInicioLaboral,
         horaFinLaboral: args.horaFinLaboral ?? ficha?.horaFinLaboral,
+        diasLaborales: horarioParsed?.diasLaborales || null,
+        tramosHorarios: horarioParsed?.tramosHorarios || null,
         calendarId: args.calendarId
       }, depsCalendarioDe(opciones, args));
       const msgConectar = respuestaConectarSiFalta(res, opciones);

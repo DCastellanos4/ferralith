@@ -225,9 +225,11 @@ test('api.js: GET /oauth/google/start devuelve 302 hacia Google OAuth con state 
   process.env.GOOGLE_CLIENT_ID = 'cid-api-test';
   process.env.MEMORY_ENCRYPTION_KEY = KEY_TEST;
   try {
+    const { firmarEnlacePublico } = await import('../../src/services/tenantOAuthService.js');
+    const sig = firmarEnlacePublico('oauth', 'tienda-centro');
     const req = new Readable({ read() { this.push(null); } });
     req.method = 'GET';
-    req.url = '/oauth/google/start?tenantId=tienda-centro&servicio=calendar';
+    req.url = `/oauth/google/start?tenantId=tienda-centro&servicio=calendar&sig=${sig}`;
     req.headers = { host: '127.0.0.1:3000' };
 
     let statusCode = 0;

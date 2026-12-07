@@ -121,6 +121,101 @@ function normalizarServicios(servicios) {
     .map(parsearServicioTexto);
 }
 
+export function parsearHorarioComercio(horarioTexto) {
+  const norm = String(horarioTexto || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  let diasLaborales = null;
+  if (/\b(?:l\s*-\s*v|lunes\s+a\s+viernes)\b/.test(norm)) diasLaborales = [1, 2, 3, 4, 5];
+  else if (/\b(?:l\s*-\s*s|lunes\s+a\s+sabado)\b/.test(norm)) diasLaborales = [1, 2, 3, 4, 5, 6];
+  else if (/\b(?:l\s*-\s*d|todos\s+los\s+dias|lunes\s+a\s+domingo)\b/.test(norm)) diasLaborales = [0, 1, 2, 3, 4, 5, 6];
+  else {
+    const mapa = [
+      [/\bdomingo\b/, 0], [/\blunes\b/, 1], [/\bmartes\b/, 2],
+      [/\bmiercoles\b/, 3], [/\bjueves\b/, 4], [/\bviernes\b/, 5], [/\bsabado\b/, 6]
+    ];
+    const encontrados = mapa.filter(([re]) => re.test(norm)).map(([, d]) => d);
+    if (encontrados.length > 0) diasLaborales = encontrados;
+  }
+
+  const tramos = [];
+  const reTramo = /\b(\d{1,2})(?::(\d{2}))?\s*(?:a|-|–|hasta)\s*(\d{1,2})(?::(\d{2}))?\b/g;
+  let m;
+  while ((m = reTramo.exec(norm)) !== null) {
+    const iniH = Number(m[1]), iniM = Number(m[2] || 0);
+    const finH = Number(m[3]), finM = Number(m[4] || 0);
+    if (iniH <= 23 && finH <= 23 && iniM < 60 && finM < 60) {
+      const iniMin = iniH * 60 + iniM;
+      const finMin = finH * 60 + finM;
+      if (finMin > iniMin) tramos.push({ iniMin, finMin });
+    }
+  }
+  return {
+    diasLaborales,
+    tramosHorarios: tramos,
+    horaInicioLaboral: tramos.length > 0 ? Math.floor(Math.min(...tramos.map((t) => t.iniMin)) / 60) : null,
+    horaFinLaboral: tramos.length > 0 ? Math.ceil(Math.max(...tramos.map((t) => t.finMin)) / 60) : null
+  };
+}
+
+export function parsearOnboardingComercioTexto(texto, nombreActual = '') {
+  const lineas = String(texto || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const segmentos = [];
+  for (const linea of lineas) {
+    for (const parte of linea.split(/\.(?:\s+|$)/).map((s) => s.trim()).filter(Boolean)) {
+      segmentos.push(parte);
+    }
+  }
+  let ubicacion = '';
+  let horarioTexto = '';
+  const serviciosBrutos = [];
+
+  for (const seg of segmentos) {
+    const tienePrecioODur = /\b\d+(?:[.,]\d+)?\s*(?:€|eur(?:os?)?|min(?:utos?)?|h(?:oras?)?)\b/i.test(seg);
+    const esHorario = /\b(?:abrimos|cerramos|horario|l\s*-\s*[vsd]|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/i.test(seg)
+      || /\b\d{1,2}(?::\d{2})?\s*(?:a|-|–)\s*\d{1,2}(?::\d{2})?\b/.test(seg);
+    const esUbicacion = /\b(?:calle|c\/|avda|avenida|plaza|paseo|camino|carretera|\d{5})\b/i.test(seg);
+
+    if (esUbicacion && !tienePrecioODur && !ubicacion) {
+      ubicacion = seg.replace(/^(?:direccion|ubicacion)\s*:?\s*/i, '').trim();
+    } else if (esHorario && !tienePrecioODur) {
+      horarioTexto = horarioTexto ? `${horarioTexto}, ${seg}` : seg.replace(/^horario\s*:?\s*/i, '').trim();
+    } else if (tienePrecioODur) {
+      serviciosBrutos.push(...seg.split(/\s*,\s*/).map((s) => s.trim()).filter(Boolean));
+    } else if (!esUbicacion && !esHorario && seg.includes(',')) {
+      for (const trozo of seg.split(',').map((s) => s.trim()).filter(Boolean)) {
+        if (!ubicacion && /\b(?:calle|c\/|avda|avenida|plaza|paseo|\d{5})\b/i.test(trozo)) ubicacion = trozo;
+        else if (/\b(?:l\s*-\s*[vsd]|horario|\d{1,2}:\d{2})\b/i.test(trozo)) horarioTexto = horarioTexto ? `${horarioTexto}, ${trozo}` : trozo;
+        else if (/\b\d+\s*(?:€|eur|min|h)\b/i.test(trozo)) serviciosBrutos.push(trozo);
+      }
+    }
+  }
+
+  const res = {};
+  if (nombreActual) res.nombreComercial = nombreActual;
+  if (ubicacion) res.ubicacion = ubicacion;
+  if (horarioTexto) {
+    res.horarioTexto = horarioTexto;
+    const h = parsearHorarioComercio(horarioTexto);
+    if (h.horaInicioLaboral !== null) res.horaInicioLaboral = h.horaInicioLaboral;
+    if (h.horaFinLaboral !== null) res.horaFinLaboral = h.horaFinLaboral;
+  }
+  if (serviciosBrutos.length > 0) res.servicios = normalizarServicios(serviciosBrutos.join(', '));
+  return res;
+}
+
+export function esFichaComercioCompleta(ficha) {
+  return Boolean(
+    ficha &&
+    ficha.nombreComercio &&
+    (ficha.ubicacion || ficha.horarioTexto) &&
+    Array.isArray(ficha.servicios) &&
+    ficha.servicios.length > 0
+  );
+}
+
 export function guardarFichaComercio(tenantId = TENANT_PROPIETARIO, datos = {}, deps = {}) {
   const tid = tenantId || TENANT_PROPIETARIO;
   afirmarTenantId(tid);

@@ -59,11 +59,28 @@ function obtenerClaveCifrado(deps = {}) {
 function obtenerSecretoState(deps = {}) {
   const secreto = deps.stateSecret !== undefined
     ? deps.stateSecret
-    : (process.env.DAVIS_OAUTH_STATE_SECRET || process.env.MEMORY_ENCRYPTION_KEY || '');
+    : (process.env.OAUTH_STATE_SECRET || process.env.DAVIS_OAUTH_STATE_SECRET || process.env.MEMORY_ENCRYPTION_KEY || process.env.API_TOKEN || '');
   if (!secreto || String(secreto).trim().length < 16) {
     return null;
   }
   return String(secreto);
+}
+
+export function firmarEnlacePublico(prefijo, tenantId) {
+  const secreto = obtenerSecretoState();
+  if (!secreto || !esTenantIdValido(tenantId) || tenantId === TENANT_PROPIETARIO) return '';
+  return crypto.createHmac('sha256', secreto).update(`${prefijo}:${tenantId}`).digest('hex').slice(0, 24);
+}
+
+export function generarUrlsOnboardingTenant({ tenantId, baseUrl } = {}) {
+  const base = String(baseUrl || process.env.DAVIS_PUBLIC_URL || process.env.PUBLIC_BASE_URL || '').replace(/\/+$/, '');
+  if (!base || !tenantId || tenantId === TENANT_PROPIETARIO) return { calUrl: null, qrUrl: null };
+  const sigCal = firmarEnlacePublico('oauth', tenantId);
+  const sigQr = firmarEnlacePublico('qr', tenantId);
+  return {
+    calUrl: sigCal ? `${base}/oauth/google/start?tenantId=${encodeURIComponent(tenantId)}&servicio=calendar&sig=${sigCal}` : null,
+    qrUrl: sigQr ? `${base}/whatsapp/qr?tenantId=${encodeURIComponent(tenantId)}&sig=${sigQr}` : null
+  };
 }
 
 export function cifrarToken(textoPlano, deps = {}) {

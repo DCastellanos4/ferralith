@@ -41,9 +41,9 @@ import {
   handleWebhookPayload
 } from './src/monitors/githubWebhookService.js';
 import { iniciarObservabilidad, atenderMetricas } from './src/observability/telemetry.js';
-import { generarEnlaceGoogleOAuth, procesarCallbackGoogleOAuth } from './src/services/tenantOAuthService.js';
+import { generarEnlaceGoogleOAuth, procesarCallbackGoogleOAuth, firmarEnlacePublico, generarUrlsOnboardingTenant } from './src/services/tenantOAuthService.js';
 import { enqueueAlert } from './src/services/alertQueueService.js';
-import { iniciarSesionComercio, obtenerEstadoSesionComercio, cerrarSesionComercio, renderizarPaginaQrComercio } from './src/adapters/inbound/whatsapp/whatsappSessionManager.js';
+import { iniciarSesionComercio, obtenerEstadoSesionComercio, cerrarSesionComercio, renderizarPaginaQrComercio, generarSvgQr } from './src/adapters/inbound/whatsapp/whatsappSessionManager.js';
 
 // Observabilidad (Mejora 3): OTel + Prometheus, apagada salvo
 // DAVIS_OTEL_ENABLED=true. No-op seguro si las deps faltan.
@@ -97,6 +97,21 @@ async function consultarControlWhatsapp(ruta, method = 'GET') {
   } catch {
     return null;
   }
+}
+
+function renderizarPaginaEstadoOAuth(titulo, mensaje, esOk = true) {
+  const t = String(titulo || '').replace(/[<>&"]/g, '');
+  const m = String(mensaje || '').replace(/[<>&"]/g, '');
+  const btn = esOk ? '<a class="btn" href="https://wa.me/34711222006">Volver a Ferralith en WhatsApp</a>' : '';
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ferralith - ${t}</title><style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#1D1A17;color:#E8E0D0;font-family:system-ui,-apple-system,sans-serif;padding:24px}
+.card{max-width:440px;width:100%;background:#34302B;border:1px solid rgba(232,224,208,.14);border-left:4px solid #CF7A45;border-radius:12px;padding:28px 24px;text-align:center}
+.logo{width:44px;height:44px;margin-bottom:10px}
+.tag{font:600 12px/1 ui-monospace,monospace;letter-spacing:.1em;color:#CF7A45;text-transform:uppercase;margin-bottom:14px}
+h2{margin:0 0 12px;font-size:22px;color:#E8E0D0}
+p{color:#A59C8E;font-size:15px;line-height:1.5;margin:0 0 18px}
+.btn{display:inline-block;padding:11px 18px;background:#CF7A45;color:#1D1A17;font-weight:700;text-decoration:none;border-radius:8px}
+</style></head><body><div class="card"><svg class="logo" viewBox="0 0 96 96" aria-hidden="true"><polygon points="48,6 86,28 86,36 10,60 10,28" fill="#E8E0D0"/><polygon points="10,66 86,42 86,68 48,90 10,68" fill="#E8E0D0"/><polygon points="10,60 86,36 86,42 10,66" fill="#CF7A45"/></svg><div class="tag">Ferralith</div><h2>${t}</h2><p>${m}</p>${btn}</div></body></html>`;
 }
 
 function compararTokenSeguro(recibido, esperado) {
@@ -188,8 +203,15 @@ export async function handleApiRequest(req, res) {
         } catch {}
       }
     }
+    if (url.searchParams.get('format') === 'json') {
+      const conectado = estadoInfo?.estado === 'conectado';
+      const qrSvg = (!conectado && estadoInfo?.qr) ? generarSvgQr(estadoInfo.qr, 260) : '';
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, estado: estadoInfo?.estado || 'inactiva', qr: estadoInfo?.qr || null, qrSvg }));
+      return;
+    }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(renderizarPaginaQrComercio(tidQr, estadoInfo));
+    res.end(renderizarPaginaQrComercio(tidQr, estadoInfo, sigQr));
     return;
   }
 
@@ -208,6 +230,15 @@ export async function handleApiRequest(req, res) {
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ ok: false, error: 'tenantId invalido.' }));
       return;
+    }
+    if (tenantId !== 'propietario') {
+      const sigOAuth = url.searchParams.get('sig') || '';
+      const sigEsperada = firmarEnlacePublico('oauth', tenantId);
+      if (!sigEsperada || !compararTokenSeguro(sigOAuth, sigEsperada)) {
+        res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(renderizarPaginaEstadoOAuth('Enlace no valido', 'El enlace de autorizacion ha caducado o no es valido. Solicita uno nuevo en WhatsApp.', false));
+        return;
+      }
     }
     const baseUrl = process.env.DAVIS_PUBLIC_URL || `http://${req.headers.host || '127.0.0.1:' + PUERTO}`;
     const enlace = generarEnlaceGoogleOAuth({ tenantId, servicio, baseUrl });
@@ -232,14 +263,14 @@ export async function handleApiRequest(req, res) {
     const errParam = url.searchParams.get('error');
     if (errParam) {
       res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end('<html><body><h2>Conexion cancelada</h2><p>No se concedieron permisos de Google. Puedes cerrar esta ventana.</p></body></html>');
+      res.end(renderizarPaginaEstadoOAuth('Conexion cancelada', 'No se concedieron permisos de Google. Puedes cerrar esta ventana.', false));
       return;
     }
     const baseUrl = process.env.DAVIS_PUBLIC_URL || `http://${req.headers.host || '127.0.0.1:' + PUERTO}`;
     const resultado = await procesarCallbackGoogleOAuth({ code, state, baseUrl });
     if (!resultado.ok) {
       res.writeHead(resultado.configRequired ? 503 : 400, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(`<html><body><h2>Error al conectar Google</h2><p>${String(resultado.error || 'Error desconocido').replace(/[<>&]/g, '')}</p></body></html>`);
+      res.end(renderizarPaginaEstadoOAuth('Error al conectar Google', String(resultado.error || 'Error desconocido'), false));
       return;
     }
     try {
@@ -254,9 +285,14 @@ export async function handleApiRequest(req, res) {
         const waId = contenedorCompartido?.tenantRepository?.buscarIdentidadPorTenant?.(resultado.tenantId, 'whatsapp');
         if (waId) {
           const destinatarioJid = waId.includes('@') ? waId : `${waId}@s.whatsapp.net`;
+          const credsWa = path.join(path.resolve(DATA_DIR), 'tenants', resultado.tenantId, 'wa_auth', 'creds.json');
+          const { qrUrl } = generarUrlsOnboardingTenant({ tenantId: resultado.tenantId, baseUrl });
+          const paso3 = (!fs.existsSync(credsWa) && qrUrl)
+            ? `\n\nPaso 3/3 - Vincula ahora el WhatsApp de tu negocio abriendo este enlace desde el ordenador y escaneando el QR:\n${qrUrl}`
+            : '';
           enqueueAlert({
-            title: 'Google conectado',
-            details: `Servicios activados (${servs}) para tu comercio. Ya puedes gestionar tu calendario desde WhatsApp.`,
+            title: 'Google Calendar conectado',
+            details: `Servicios activados (${servs}) para tu comercio.${paso3}`,
             priority: 'high',
             destinatarioJid
           }, { tenantId: resultado.tenantId });
@@ -266,7 +302,7 @@ export async function handleApiRequest(req, res) {
       console.warn('[OAuth] No se pudo encolar confirmacion WhatsApp:', errEnqueue.message);
     }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(`<html><body><h2>Google conectado</h2><p>Servicios activados (${resultado.servicios.join(', ')}) para el comercio "${resultado.tenantId}". Ya puedes cerrar esta ventana y volver a WhatsApp.</p></body></html>`);
+    res.end(renderizarPaginaEstadoOAuth('Google conectado', `Servicios activados (${resultado.servicios.join(', ')}) para el comercio "${resultado.tenantId}". Ya puedes volver a WhatsApp.`, true));
     return;
   }
 
