@@ -2107,7 +2107,7 @@ export const herramientasFerralith = [
     type: 'function',
     function: {
       name: 'conectar_google',
-      description: 'Genera un enlace directo de 1 clic para que el comercio o usuario conecte su Google Calendar (o Gmail si lo pide) sin usar Google Cloud Console. Por defecto usa servicio="calendar".',
+      description: 'Genera un enlace directo de 1 clic para que el comercio o usuario conecte su Google Calendar (NO sirve para vincular WhatsApp ni obtener QR). Por defecto usa servicio="calendar".',
       parameters: {
         type: 'object',
         properties: {

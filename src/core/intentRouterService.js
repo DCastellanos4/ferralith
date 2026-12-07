@@ -203,7 +203,7 @@ export async function clasificarIntencionConModelo(mensaje, deps = {}) {
   const promptSistema = [
     'Clasifica la intencion del mensaje de David usando 1 o hasta 2 etiquetas de esta lista:',
     ETIQUETAS.join(', ') + '.',
-    'Guia rapida: calendario = Google Calendar, eventos, citas, agenda, conectar/vincular google; correo = Gmail, emails, bandeja, borradores; recordatorio = alarmas/avisos simples (NO eventos de calendario); conversacion = charla sin accion.',
+    'Guia rapida: comercio = ficha de negocio, servicios, precios, horarios, QR de WhatsApp / vincular WhatsApp del negocio; calendario = Google Calendar, eventos, citas, agenda, conectar/vincular google; correo = Gmail, emails, bandeja, borradores; recordatorio = alarmas/avisos simples (NO eventos de calendario); conversacion = charla sin accion.',
     'Responde SOLO con JSON valido empezando directamente por { sin razonar ni explicar: {"intencion": "<etiqueta>", "intenciones": ["<etiqueta>"], "confianza": <0..1>}.',
     'Sin emojis, sin markdown, sin texto previo.'
   ].join(' ');
