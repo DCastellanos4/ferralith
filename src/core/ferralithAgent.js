@@ -631,7 +631,7 @@ export function analizarIntencion(mensaje) {
     tools.push(...herramientasFerralith.filter(h => ['conectar_google', 'consultar_eventos', 'crear_evento', 'modificar_evento', 'cancelar_evento', 'buscar_huecos_libres', 'listar_calendarios'].includes(h.function.name)));
   }
   if (matchComercio) {
-    tools.push(...herramientasFerralith.filter(h => ['configurar_ficha_comercio', 'consultar_ficha_comercio', 'conectar_google'].includes(h.function.name)));
+    tools.push(...herramientasFerralith.filter(h => ['configurar_ficha_comercio', 'consultar_ficha_comercio', 'conectar_google', 'obtener_qr_whatsapp'].includes(h.function.name)));
   }
   if (matchCorreo) {
     tools.push(...herramientasFerralith.filter(h => ['conectar_google', 'listar_correos', 'leer_correo', 'resumir_correos_urgentes', 'crear_borrador_correo'].includes(h.function.name)));

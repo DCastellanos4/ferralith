@@ -117,7 +117,8 @@ export const HERRAMIENTAS_COMERCIO_CALENDARIO = Object.freeze([
   'buscar_huecos_libres',
   'listar_calendarios',
   'configurar_ficha_comercio',
-  'consultar_ficha_comercio'
+  'consultar_ficha_comercio',
+  'obtener_qr_whatsapp'
 ]);
 
 export const HERRAMIENTAS_CLIENTE_FINAL = Object.freeze([
