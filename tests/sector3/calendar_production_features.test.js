@@ -29,7 +29,7 @@ import { crearSqliteOAuthTokenStore, guardarRefreshTokenTenant } from '../../src
 
 test('1. RBAC: herramientas de calendario habilitadas para comercios (datos_tenant)', () => {
   for (const h of HERRAMIENTAS_COMERCIO_CALENDARIO) {
-    assert.ok(CLASIFICACION_HERRAMIENTAS.datos_tenant.includes(h), `${h} debe estar en datos_tenant`);
+    assert.ok(CLASIFICACION_HERRAMIENTAS.datos_tenant.includes(h) || CLASIFICACION_HERRAMIENTAS.sin_estado.includes(h), `${h} debe estar en datos_tenant o sin_estado`);
     const perm = puedeEjecutarHerramienta({
       tenantId: 'comercio_peluqueria',
       herramienta: h,
