@@ -591,13 +591,18 @@ export async function procesarMensajesEntrantes(sock, { messages, type }, deps =
         // Flujo de Autoservicio / Onboarding Multi-Tenant (desactivado por defecto; activar con DAVIS_SELF_REGISTER=1)
         if (textoExterno && process.env.DAVIS_SELF_REGISTER === '1' && /^\/(registro|alta|crearcuenta)\b/i.test(textoExterno.trim()) && tenantsHabilitados()) {
           const match = textoExterno.trim().match(/^\/(?:registro|alta|crearcuenta)\s+(.+)$/i);
-          const nombreOrg = match ? match[1].trim() : `Negocio ${remitenteLimpio}`;
+          const nombreOrg = match ? match[1].trim() : '';
+          if (!nombreOrg) {
+            await sock.sendMessage(remoteJid, { text: 'Indica el nombre de tu negocio despues de /alta. Ejemplo: /alta Peluqueria Melodia' }, { quoted: msg });
+            continue;
+          }
           const slugBase = 'tenant_' + nombreOrg.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 25);
           const slug = (slugBase + '_' + remitenteLimpio.slice(-4)).replace(/^_+|_+$/g, '');
 
           try {
             const p = contenedorCompartido.persistencia;
-            if (p?.tenantRepository?.identidadRegistrada?.('whatsapp', remoteJid) || p?.tenantRepository?.obtener?.(slug)) {
+            const altJid = msg?.key?.remoteJidAlt || msg?.key?.participantAlt || null;
+            if (p?.tenantRepository?.identidadRegistrada?.('whatsapp', remoteJid) || (altJid && p?.tenantRepository?.identidadRegistrada?.('whatsapp', altJid)) || p?.tenantRepository?.obtener?.(slug)) {
               await sock.sendMessage(remoteJid, { text: 'Tu cuenta ya esta registrada. Puedes escribirme directamente.' }, { quoted: msg });
               continue;
             }
@@ -612,6 +617,9 @@ export async function procesarMensajesEntrantes(sock, { messages, type }, deps =
               quotaService: contenedorCompartido.quotaService,
               qdrantSecondBrain: contenedorCompartido.qdrantSecondBrain
             });
+            if (altJid && altJid !== remoteJid && /@(s\.whatsapp\.net|lid)$/.test(altJid)) {
+              try { p?.tenantRepository?.vincularIdentidad?.(slug, 'whatsapp', altJid); } catch {}
+            }
             try {
               guardarFichaComercio(slug, { nombreComercial: nombreOrg }, { store: p?.businessProfileStore });
             } catch {}
@@ -631,7 +639,8 @@ Tu cuenta privada ha sido activada con exito.
 - Identificador de cuenta: ${slug}
 - Plan: Demo (${prov.cuotaDiaria} tokens/dia)${bloqueEnlaces}
 
-Ya puedes gestionar tus citas y configurar los servicios de tu negocio en este chat.`;
+Ya puedes gestionar tus citas y configurar los servicios de tu negocio en este chat.
+Ejemplo para configurar tu ficha: "Calle Sol 33, L-V 10:00-20:00, Corte de pelo 30min 15EUR"`;
 
             await sock.sendMessage(remoteJid, { text: mensajeBienvenida }, { quoted: msg });
             console.log(`[WhatsApp Onboarding] Tenant "${slug}" (${nombreOrg}) registrado exitosamente para +${remitenteLimpio}.`);

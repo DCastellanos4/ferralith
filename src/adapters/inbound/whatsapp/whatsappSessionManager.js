@@ -188,7 +188,8 @@ export async function iniciarSesionComercio(tenantId, deps = {}) {
     auth: state
   });
 
-  const info = { sock, estado: 'iniciando', qr: null, actualizadoEn: new Date().toISOString() };
+  const veniaDeQrPrevio = Boolean(existente?.pendienteBienvenidaQr);
+  const info = { sock, estado: 'iniciando', qr: null, pendienteBienvenidaQr: veniaDeQrPrevio, actualizadoEn: new Date().toISOString() };
   sesiones.set(tenantId, info);
 
   sock.ev.on('creds.update', saveCreds);
@@ -197,12 +198,24 @@ export async function iniciarSesionComercio(tenantId, deps = {}) {
     if (qr) {
       info.qr = qr;
       info.estado = 'esperando_qr';
+      info.pendienteBienvenidaQr = true;
       info.actualizadoEn = new Date().toISOString();
     }
     if (connection === 'open') {
+      const veniaDeQr = info.pendienteBienvenidaQr;
+      info.pendienteBienvenidaQr = false;
       info.qr = null;
       info.estado = 'conectado';
       info.actualizadoEn = new Date().toISOString();
+      if (veniaDeQr) {
+        const jidDuenoRaw = deps.tenantRepository?.buscarIdentidadPorTenant?.(tenantId, 'whatsapp') || null;
+        const jidDueno = jidDuenoRaw ? (jidDuenoRaw.includes('@') ? jidDuenoRaw : `${jidDuenoRaw}@s.whatsapp.net`) : null;
+        if (jidDueno) {
+          sock.sendMessage(jidDueno, { text: 'WhatsApp del negocio conectado correctamente. Ya estoy atendiendo tus citas por aqui.' })
+            .then((env) => registrarIdEnviadoBot(env?.key?.id))
+            .catch(() => {});
+        }
+      }
     } else if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode;
       info.estado = code === DisconnectReason.loggedOut ? 'desconectado' : 'reconectando';

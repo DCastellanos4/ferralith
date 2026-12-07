@@ -44,7 +44,14 @@ export function crearPuenteWhatsAppTenants({ tenantRepository, limitesStore, quo
     const m = msg.message;
     const texto = typeof m?.conversation === 'string' ? m.conversation.trim()
       : typeof m?.extendedTextMessage?.text === 'string' ? m.extendedTextMessage.text.trim() : null;
-    if (!texto) return handled; // primera version: solo texto, sin audio/media/grupos
+    if (!texto) {
+      if (m?.audioMessage || m?.imageMessage || m?.videoMessage || m?.documentMessage) {
+        try {
+          await crearWhatsAppChannelAdapter(sock).enviarTexto(jid, 'De momento por aqui solo proceso texto; escribeme los datos de tu negocio o tu consulta.');
+        } catch {}
+      }
+      return handled;
+    }
 
     const respuestaAutoservicio = procesarComandoAutoservicio(texto, {
       tenantId: tid,
