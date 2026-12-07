@@ -78,12 +78,31 @@ export function crearSqliteBusinessProfileStore(db) {
   };
 }
 
+function parsearServicioTexto(raw) {
+  let texto = String(raw || '').trim();
+  let duracionMin = 30;
+  let precio = '';
+  const mDur = texto.match(/(\d+)\s*(?:min(?:utos?)?|h(?:oras?)?)\b/i);
+  if (mDur) {
+    const val = Number(mDur[1]);
+    duracionMin = /h/i.test(mDur[0]) ? val * 60 : val;
+    texto = texto.replace(mDur[0], ' ');
+  }
+  const mPrecio = texto.match(/(\d+(?:[.,]\d+)?\s*(?:€|eur(?:os?)?))\b/i);
+  if (mPrecio) {
+    precio = mPrecio[1].trim();
+    texto = texto.replace(mPrecio[0], ' ');
+  }
+  const nombre = texto.replace(/\s{2,}/g, ' ').replace(/^[\s\-:]+|[\s\-:]+$/g, '').trim() || String(raw || '').trim();
+  return { nombre, duracionMin: duracionMin || 30, precio };
+}
+
 function normalizarServicios(servicios) {
   if (!servicios) return [];
   if (Array.isArray(servicios)) {
     return servicios
       .map((s) => {
-        if (typeof s === 'string') return { nombre: s.trim(), duracionMin: 30, precio: '' };
+        if (typeof s === 'string') return parsearServicioTexto(s);
         if (s && typeof s === 'object') {
           return {
             nombre: String(s.nombre || s.name || '').trim(),
@@ -99,7 +118,7 @@ function normalizarServicios(servicios) {
     .split(/[;\n,]+/)
     .map((item) => item.trim())
     .filter(Boolean)
-    .map((nombre) => ({ nombre, duracionMin: 30, precio: '' }));
+    .map(parsearServicioTexto);
 }
 
 export function guardarFichaComercio(tenantId = TENANT_PROPIETARIO, datos = {}, deps = {}) {

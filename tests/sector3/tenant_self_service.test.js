@@ -62,7 +62,7 @@ test('TenantSelfService: procesarUpgradePlan registra solicitud sin auto-elevar 
 
   const planActual = quota.obtenerPlan('tenant-2');
   assert.equal(planActual.nombre, 'demo');
-  assert.equal(planActual.tokensDia, 15000);
+  assert.equal(planActual.tokensDia, 50000);
 });
 
 test('TenantSelfService: procesarUpgradePlan rechaza planes inexistentes', () => {

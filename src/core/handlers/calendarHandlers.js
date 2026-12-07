@@ -4,6 +4,7 @@
  * Politica estricta: cero emojis en codigo, comentarios y respuestas.
  */
 
+import crypto from 'crypto';
 import {
   consultarEventos,
   crearEvento,
@@ -107,6 +108,20 @@ export function crearManejadoresCalendario() {
         return 'Todavia no hay una ficha de comercio configurada. Cuentame el nombre de tu negocio, direccion, horario y servicios para configurarla.';
       }
       return `Ficha actual del comercio:\n${formatearFichaParaPrompt(ficha)}`;
+    },
+    obtener_qr_whatsapp: (args, opciones) => {
+      const tenantId = opciones.tenantId || 'propietario';
+      if (!tenantId || tenantId === 'propietario') {
+        return 'El propietario ya usa la sesion principal de WhatsApp.';
+      }
+      const basePublica = (opciones.publicUrlOAuth || process.env.DAVIS_PUBLIC_URL || '').replace(/\/+$/, '');
+      const qrSecret = process.env.OAUTH_STATE_SECRET || process.env.MEMORY_ENCRYPTION_KEY || process.env.API_TOKEN || '';
+      if (!basePublica || !qrSecret) {
+        return 'No se pudo generar el enlace publico del QR en este momento.';
+      }
+      const sigQr = crypto.createHmac('sha256', qrSecret).update(`qr:${tenantId}`).digest('hex').slice(0, 24);
+      const urlQr = `${basePublica}/whatsapp/qr?tenantId=${encodeURIComponent(tenantId)}&sig=${sigQr}`;
+      return `Abre este enlace desde el ordenador y escanea el QR con el WhatsApp de tu negocio (Ajustes > Dispositivos vinculados > Vincular dispositivo):\n${urlQr}\n[INSTRUCCION: Incluye literalmente esa URL completa en tu respuesta al usuario.]`;
     },
     conectar_google: (args, opciones) => {
       const tenantId = opciones.tenantId || 'propietario';

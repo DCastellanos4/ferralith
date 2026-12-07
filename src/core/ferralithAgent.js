@@ -1468,7 +1468,12 @@ async function consultarFerralithInterna(mensajeUsuario, historial = [], opcione
   // Selección inteligente de herramientas: regex primero; si el regex no
   // reconoce la intencion (safety net), un clasificador por modelo decide con
   // confianza. Confianza baja: desambiguacion en lugar de volcar herramientas.
-  const analisis = analizarIntencion(mensajeUsuario);
+  const usarSoloRouterLlm = opciones.routerLlmPrincipal !== undefined
+    ? Boolean(opciones.routerLlmPrincipal)
+    : (typeof opciones.chatCompletion !== 'function' && process.env.DAVIS_ROUTER_LLM_FIRST !== '0');
+  const analisis = usarSoloRouterLlm
+    ? { herramientas: [], intenciones: [], safetyNet: false, esChitChat: false }
+    : analizarIntencion(mensajeUsuario);
   let herramientasActivas = analisis.herramientas;
   let directivaDesambiguacion = '';
 
@@ -1646,7 +1651,7 @@ async function consultarFerralithInterna(mensajeUsuario, historial = [], opcione
 
   const esTenant = Boolean(opciones.tenantId && opciones.tenantId !== 'propietario');
   const HERRAMIENTAS_COMERCIO_PERMITIDAS = new Set([
-    'configurar_ficha_comercio', 'consultar_ficha_comercio', 'conectar_google',
+    'configurar_ficha_comercio', 'consultar_ficha_comercio', 'conectar_google', 'obtener_qr_whatsapp',
     'listar_calendarios', 'consultar_eventos', 'buscar_huecos_libres', 'crear_evento', 'modificar_evento', 'cancelar_evento',
     'consultar_cuota_tenant', 'solicitar_upgrade_tenant'
   ]);

@@ -2150,6 +2150,17 @@ export const herramientasFerralith = [
   {
     type: 'function',
     function: {
+      name: 'obtener_qr_whatsapp',
+      description: 'Devuelve el enlace publico para escanear el codigo QR y vincular el WhatsApp propio del comercio.',
+      parameters: {
+        type: 'object',
+        properties: {}
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'listar_calendarios',
       description: 'Lista todos los calendarios disponibles en la cuenta de Google Calendar conectada.',
       parameters: {
@@ -2573,7 +2584,7 @@ export const MAPA_INTENCION_HERRAMIENTAS = {
   finanzas: ['registrar_gasto', 'listar_gastos', 'resumen_gastos_mes', 'registrar_suscripcion', 'listar_suscripciones', 'configurar_presupuesto', 'estado_presupuestos', 'configurar_avisos_suscripciones'],
   skills: ['proponer_skill', 'listar_skills', 'ejecutar_skill'],
   calendario: ['conectar_google', 'listar_calendarios', 'consultar_eventos', 'buscar_huecos_libres', 'crear_evento', 'modificar_evento', 'cancelar_evento'],
-  comercio: ['configurar_ficha_comercio', 'consultar_ficha_comercio', 'conectar_google'],
+  comercio: ['configurar_ficha_comercio', 'consultar_ficha_comercio', 'conectar_google', 'obtener_qr_whatsapp'],
   correo: ['conectar_google', 'listar_correos', 'leer_correo', 'resumir_correos_urgentes', 'crear_borrador_correo'],
   github: ['crear_rama_trabajo', 'crear_commit', 'abrir_pull_request', 'empujar_rama', 'ejecutar_tarea_programacion'],
   cuota: ['consultar_cuota_tenant', 'solicitar_upgrade_tenant'],

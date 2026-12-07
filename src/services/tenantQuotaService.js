@@ -23,7 +23,7 @@ export const PLANES = Object.freeze({
   demo: Object.freeze({
     id: 'demo',
     nombre: 'demo',
-    tokensDia: 15_000,
+    tokensDia: 50_000,
     peticionesMinuto: 5,
     tokensMes: null
   }),

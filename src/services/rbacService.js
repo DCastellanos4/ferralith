@@ -91,7 +91,7 @@ export const CLASIFICACION_HERRAMIENTAS = Object.freeze({
   ],
   sin_estado: [
     'obtener_noticias_actuales', 'resumen_deportivo', 'buscar_producto', 'guiar_depuracion',
-    'consultar_cuota_tenant', 'solicitar_upgrade_tenant'
+    'consultar_cuota_tenant', 'solicitar_upgrade_tenant', 'obtener_qr_whatsapp'
   ]
 });
 
