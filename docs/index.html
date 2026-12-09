@@ -31,6 +31,9 @@ h3{font:400 17px/1.3 "FL Archivo Black",Impact,sans-serif;margin:1.7em 0 .2em;co
 p{margin:.5em 0}
 .stats{background:var(--slate);padding:14px 16px;border-radius:6px}
 .mock{background:var(--slate);padding:14px 16px;border-radius:6px}
+figure.shot{margin:1.1em 0 1.6em;background:var(--slate);padding:12px;border-radius:6px}
+figure.shot img{display:block;width:100%;height:auto;border-radius:4px}
+figure.shot figcaption{margin-top:8px;font-size:14.5px;color:var(--ash)}
 ul{list-style:none;padding:0;margin:.6em 0}
 li{padding-left:2.2ch;text-indent:-2.2ch;margin:.4em 0}
 li::before{content:"\2192  ";color:var(--sienna);font-family:var(--mono);font-size:.85em}
@@ -134,13 +137,24 @@ footer{margin-top:3.5em;color:var(--ash);font-size:15px;border-top:2px solid var
 <p class="cost"><b>Cost</b> no crash-safe intake yet. Activation needs its own reviewed window.</p>
 </div>
 
-<h2><span class="n">Entry 05</span>Next <span class="dim">(not live yet, about a week)</span></h2>
+<h2><span class="n">Entry 05</span>Observability <span class="dim">(Oracle Cloud VPS, sanitized)</span></h2>
+<p>OpenTelemetry traces go to Jaeger v2 over local OTLP HTTP, and Prometheus scrapes anonymized per-process metrics inside an isolated Docker bridge network (all UIs bound to loopback behind SSH tunnels).</p>
+<figure class="shot">
+  <img src="assets/jaeger-trace.png" alt="Jaeger distributed trace of an 8-span WhatsApp request showing classification, LLM calls, and tool execution over 3.1 seconds" loading="lazy">
+  <figcaption>Jaeger v2 distributed trace (<code>mensaje_entrante</code> &rarr; <code>clasificacion</code> &rarr; <code>llm_call</code> &rarr; <code>tool</code>, 8 spans, 3.1s total).</figcaption>
+</figure>
+<figure class="shot">
+  <img src="assets/grafana-observability.png" alt="Grafana dashboard showing P95 and P99 LLM latency, end-to-end query latency by route, tool latency, anonymized session token counts, and zero LLM errors" loading="lazy">
+  <figcaption>Grafana 13.3 + Prometheus 30-day dashboard: P95/P99 LLM latency by model, route latency, tool execution times, and anonymized session token usage.</figcaption>
+</figure>
+
+<h2><span class="n">Entry 06</span>Next <span class="dim">(not live yet, about a week)</span></h2>
 <ul>
   <li>Business tenants: reception mode for small shops.</li>
   <li>Multi-session conversations.</li>
 </ul>
 
-<h2><span class="n">Entry 06</span>Links</h2>
+<h2><span class="n">Entry 07</span>Links</h2>
 <ul>
   <li><a href="https://github.com/DCastellanos4/ferralith">source code</a></li>
   <li><a href="https://wa.me/34711222006">try it on WhatsApp</a></li>
