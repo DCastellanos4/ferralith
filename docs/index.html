@@ -148,13 +148,28 @@ footer{margin-top:3.5em;color:var(--ash);font-size:15px;border-top:2px solid var
   <figcaption>Grafana 13.3 + Prometheus 30-day dashboard: P95/P99 LLM latency by model, route latency, tool execution times, and anonymized session token usage.</figcaption>
 </figure>
 
-<h2><span class="n">Entry 06</span>Next <span class="dim">(not live yet, about a week)</span></h2>
+<h2><span class="n">Entry 06</span>Evals <span class="dim">(deterministic + live model)</span></h2>
+<p>Changes to routing, prompts, or guardrails are verified at two levels before release: an offline deterministic harness (<code>npm run eval:offline</code>) and a sandboxed live-LLM suite (<code>npm run eval:live</code>) that mocks all side-effectful tools.</p>
+<pre class="stats">
+Offline deterministic eval (golden dataset, 0 API calls)
+  95.5%  intent router direct recall (42/44; remaining via round-2 discovery)
+ 100.0%  pure chitchat containment (6/6, 0 tools offered)
+ 100.0%  pre-LLM PII masking &amp; round-trip restore (6/6)
+ 17/128  max tools offered per request (0.06ms P50 / 3.29ms P95 routing)
+
+Live model eval (Groq openai/gpt-oss-120b, 8-scenario production sample)
+   8/8   end-to-end tool selection &amp; fast-path accuracy (0 failures, 14 LLM calls)
+  0.0s   deterministic Renfe GTFS fast-path (0 LLM calls)
+  0.4s   conversational chitchat responses (0 tools)
+</pre>
+
+<h2><span class="n">Entry 07</span>Next <span class="dim">(not live yet, about a week)</span></h2>
 <ul>
   <li>Business tenants: reception mode for small shops.</li>
   <li>Multi-session conversations.</li>
 </ul>
 
-<h2><span class="n">Entry 07</span>Links</h2>
+<h2><span class="n">Entry 08</span>Links</h2>
 <ul>
   <li><a href="https://github.com/DCastellanos4/ferralith">source code</a></li>
   <li><a href="https://wa.me/34711222006">try it on WhatsApp</a></li>

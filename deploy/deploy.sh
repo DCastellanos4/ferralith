@@ -329,7 +329,7 @@ if echo "$NUEVO" | grep -qE "ESCANEA ESTE CODIGO QR|CODIGO DE VINCULACION"; then
   echo "PARAR: solo David puede re-vincular con la SIM del bot. NO restaurar nada por cuenta propia." >&2
   exit 1
 fi
-if ! echo "$NUEVO" | grep -q "D.A.V.I.S. CONECTADO Y EN LINEA"; then
+if ! echo "$NUEVO" | grep -qE "(FERRALITH|D\.A\.V\.I\.S\.) CONECTADO Y EN LINEA"; then
   echo "ESTADO PARCIAL TRAS EL CORTE: sin evidencia fresca de conexion de WhatsApp del proceso nuevo en ${VENTANA}s." >&2
   echo "Release activa: $DESTINO. NO se revierte automaticamente; restaurar es decision aprobada aparte." >&2
   exit 1

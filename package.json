@@ -8,6 +8,8 @@
     "chat": "node chat.js",
     "test": "node scripts/full_system_test.js",
     "test:scheduled": "node scripts/test_scheduled_and_reminders.js",
+    "eval:offline": "node scripts/eval_offline.mjs",
+    "eval:live": "node scripts/eval_modelo_real.mjs",
     "setup:browser": "playwright install chromium"
   },
   "keywords": [
