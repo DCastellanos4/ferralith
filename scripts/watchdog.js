@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * watchdog.js - Watchdog EXTERNO de F.R.I.D.A.Y. (nº 23)
+ * watchdog.js - Watchdog EXTERNO de Ferralith (nº 23)
  *
  * Pensado para correr FUERA del VPS del bot (otro host, un cron gratuito de
  * un tercero, una GitHub Action programada...): si el bot o su servidor caen,
@@ -47,7 +47,7 @@ try {
       await fetch(webhook, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ texto: `F.R.I.D.A.Y. no responde en ${url} (${err.message}). Revisa el VPS.` })
+        body: JSON.stringify({ texto: `Ferralith no responde en ${url} (${err.message}). Revisa el VPS.` })
       });
       console.log('[Watchdog] Aviso enviado al webhook configurado.');
     } catch (errHook) {

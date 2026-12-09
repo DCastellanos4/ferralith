@@ -426,7 +426,12 @@ export async function handleApiRequest(req, res) {
         res.end(JSON.stringify({ ok: false, error: 'Falta el campo "message"' }));
         return;
       }
-      const numeroDavid = config.userPhone || '34635605605';
+      const numeroDavid = config.userPhone;
+      if (!numeroDavid) {
+        res.writeHead(503, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'AUTHORIZED_USER_PHONE not configured' }));
+        return;
+      }
       const resultado = programarMensaje({
         numero: numeroDavid,
         mensaje,

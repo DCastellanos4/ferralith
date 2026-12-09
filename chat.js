@@ -13,7 +13,7 @@ const rl = readline.createInterface({
 
 console.clear();
 console.log('====================================================');
-console.log('[Ferralith] F.R.I.D.A.Y. - TERMINAL TÁCTICA INTERACTIVA');
+console.log('[Ferralith] TERMINAL TÁCTICA INTERACTIVA');
 console.log('====================================================');
 console.log('Puedes pedirle recordatorios, clima, noticias, memoria o charlar.');
 console.log('Escribe "salir" o pulsa Ctrl+C para terminar.\n');

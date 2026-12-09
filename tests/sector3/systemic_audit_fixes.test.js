@@ -31,7 +31,7 @@ test('guardHallucinations no censura confirmaciones legitimas de guardado de con
     }
   };
 
-  const texto = 'Contacto guardado: Madre - +34 635605605.';
+  const texto = 'Contacto guardado: Contacto A - +34 600000001.';
   const res = guardHallucinations(texto, contexto);
   assert.strictEqual(res.huboCorreccion, false);
   assert.ok(res.textoModificado.includes('Contacto guardado'));

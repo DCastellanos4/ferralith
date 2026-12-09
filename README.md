@@ -38,7 +38,7 @@ flowchart LR
 
     subgraph Outbound["Outbound ports & adapters"]
         LLM["LLM providers:<br/>Groq / OpenAI / Ollama"]
-        DB["SQLite repositories<br/>(memory, finances, tenants)"]
+        DB["SQLite repositories +<br/>Redis / BullMQ queue"]
         Ext["Google Calendar, Renfe/EMT,<br/>GitHub, media, voice"]
         MCP["MCP servers:<br/>booking, devops, finance, lifestyle, media"]
     end
@@ -63,7 +63,7 @@ flowchart LR
 - **Multi-tenant isolation:** per-tenant SQLite data, RBAC roles, per-user token quotas and rate limits; new-user access is closed by default.
 - **Live data tools:** real-time Madrid bus arrivals (EMT API), Renfe train times (GTFS-RT live feed + scheduled GTFS), Google Calendar with two-way sync.
 - **Voice and vision:** TTS voice-note replies; a local vision model launched on demand to read receipts, stopped afterwards.
-- **Ops:** background watchdogs (Docker, disk, SSL, network, fail2ban), nightly encrypted backups, OpenTelemetry traces, Prometheus metrics and Grafana dashboards.
+- **Ops & durability:** background watchdogs (Docker, disk, SSL, network, fail2ban), optional Redis / BullMQ durable intake queue behind an atomic SQLite outbox, nightly AES-256-GCM encrypted backups, OpenTelemetry traces, Prometheus metrics and Grafana dashboards.
 
 ---
 
