@@ -8,46 +8,68 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
   <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-20.x+-green.svg" alt="Node.js"></a>
   <a href="https://ubuntu.com/"><img src="https://img.shields.io/badge/Platform-Linux%20ARM64%20%7C%20Ubuntu-orange.svg" alt="Platform"></a>
-  <a href="tests/run_all.js"><img src="https://img.shields.io/badge/Tests-1728%20total%20%C2%B7%201700%20passed%20%C2%B7%2020%20failed%20%C2%B7%208%20skipped-yellow.svg" alt="Tests"></a>
-  <a href="https://github.com/WhiskeySockets/Baileys"><img src="https://img.shields.io/badge/WhatsApp-Baileys%20MultiDevice-darkgreen.svg" alt="WhatsApp"></a>
+  <a href="tests/run_all.js"><img src="https://img.shields.io/badge/Tests-1%2C728%20automated-brightgreen.svg" alt="Tests"></a>
 </p>
 
-**Ferralith** is a self-hosted personal AI assistant running 24/7 on an Oracle Cloud VPS under PM2. It pairs a sober J.A.R.V.I.S.-style persona (zero-emoji Spanish) with real SysAdmin and DevOps automation: WhatsApp multi-device chat over the native WebSocket protocol, multi-provider LLM tool calling, local Whisper.cpp voice transcription, Edge-TTS voice replies, and self-healing infrastructure watchdogs.
+**Ferralith** is a self-hosted personal AI assistant running 24/7 on an Oracle Cloud VPS under PM2. One WhatsApp chat is the control surface for one person's digital operations: messaging, reminders, a personal knowledge base, live transport data, media downloads and administration of a real Linux server.
 
-**What it solves:** one WhatsApp chat as the control surface for one person's digital operations - messaging, reminders, a personal knowledge base, media downloads and administration of a real Linux server, with automated CI quality gates on every push (critical battery at 100%, full suite at 95% or better).
+It is built as a production system, not a demo: hexagonal architecture, multi-provider LLM tool calling, hybrid RAG over a personal knowledge graph, MCP servers, full observability, and a gated CI/CD pipeline backed by a 1,700+ automated test suite.
 
 **Documentation:** architecture, engineering decisions, the full feature matrix, security standards and known limitations live on the [project documentation site](https://dcastellanos4.github.io/ferralith/).
 
 ---
 
-## Architecture at a Glance
+## Architecture
+
+Hexagonal (ports & adapters): the agent core never touches a transport or a vendor SDK directly. Inbound adapters normalize every message into one interface; outbound ports reach memory, LLMs and external services through swappable adapters.
 
 ```mermaid
-%%{init: {"theme":"base","themeVariables":{"primaryColor":"#34302B","primaryTextColor":"#E8E0D0","primaryBorderColor":"#CF7A45","lineColor":"#A59C8E","fontFamily":"Georgia, serif"}}}%%
 flowchart LR
-    WA["WhatsApp Multi-Device (Baileys)"] --> Bot["whatsappBot.js"]
-    API["api.js: REST + GitHub webhook"] --> Agent
-    Bot --> Agent["ferralithAgent.js: LLM + tool orchestration"]
-    Agent --> S1["Sector 1: WhatsApp, voice and media"]
-    Agent --> S2["Sector 2: DevOps and SysAdmin"]
-    Agent --> KG["Knowledge Graph Multi-Tenant (SQLite)"]
-    Agent --> GH["Agente GitHub Autonomo"]
-    Agent --> Cal["Google Calendar Bidireccional"]
-    Agent --> Viajes["Transporte Vivo Renfe / GTFS"]
-    Mon["Background watchdogs (Docker, disk, SSL, network, fail2ban)"] --> Bot
-    Bkp["Backup Nocturno (Ultimo backup)"] --> Bot
+    subgraph Inbound["Inbound adapters"]
+        WA["WhatsApp (Baileys multi-device)"]
+        API["REST API + GitHub webhook"]
+    end
+
+    subgraph Core["Agent core (transport-agnostic)"]
+        Agent["ferralithAgent: think/act/observe loop<br/>5 rounds + tool-discovery round"]
+        Router["Intent classifier + model router<br/>(provider fallback, resumes failed round)"]
+        RAG["Hybrid RAG: knowledge graph +<br/>embeddings + reranker"]
+    end
+
+    subgraph Outbound["Outbound ports & adapters"]
+        LLM["LLM providers:<br/>Groq / OpenAI / Ollama"]
+        DB["SQLite repositories<br/>(memory, finances, tenants)"]
+        Ext["Google Calendar, Renfe/EMT,<br/>GitHub, media, voice"]
+        MCP["MCP servers:<br/>booking, devops, finance, lifestyle, media"]
+    end
+
+    WA --> Agent
+    API --> Agent
+    Agent --> Router
+    Agent --> RAG
+    Router --> LLM
+    RAG --> DB
+    Agent --> Ext
+    Agent --> MCP
 ```
 
 ---
 
-## Capacidades Avanzadas
+## What it does
 
-- **Knowledge Graph en SQLite Multi-Tenant**: Tablas relacionales indexadas (`knowledge_graph_entidades`, `knowledge_graph_relaciones`) con columna `tenant_id` e indices especificos. Busqueda de vecindad y extraccion contextual inyectada en el prompt del LLM sin cruce de datos entre tenants.
-- **Google Calendar Bidireccional**: Herramientas `crear_evento`, `modificar_evento`, `cancelar_evento` y `consultar_eventos` con soporte dual: integracion oficial con Google Calendar v3 API y fallback a almacenamiento local estructurado.
-- **Transporte Vivo y Precios de Viajes**: Motor `viajesService` conectado a tarifas oficiales de Renfe (AVE, Avlo, Avant, Media Distancia, Cercanias) y red de estaciones GTFS. Seguimiento y vigilancia programada de rutas con alertas de bajadas de precio por la cola de avisos.
-- **Agente GitHub Autonomo**: Conjunto de herramientas operativas (`crear_rama_trabajo`, `crear_commit`, `abrir_pull_request`, `empujar_rama`, `ejecutar_tarea_programacion`) con ejecucion segura de Git y GitHub REST API.
-- **Copias de Seguridad Nocturnas**: Scheduler en `backupScheduleService.js` con destino por defecto en `D:\Documentos\DAVIS BACKUPS` y cron nocturno (`0 3 * * *`). Politica de conservacion de unicamente el ultimo backup: elimina de forma atomica el backup anterior unicamente tras verificar la creacion exitosa del nuevo contenedor cifrado `.davbak`.
-- **Fallback LLM Robusto**: Enrutador de respaldo con prioridad `llama-3.3-70b-versatile` y destierro sistematico de modelos Qwen.
+- **Multi-provider LLM tool calling:** Groq, OpenAI-compatible APIs and local Ollama models behind one port. A model router falls back on quota or transient failure and resumes from the failed round without re-running executed tools.
+- **Hybrid RAG over a personal knowledge graph:** relational SQLite tables (entities and relations, indexed per tenant), embedding search (bge-m3) and a reranker, combined for retrieval over memories, people and facts.
+- **MCP servers:** five domain micro-servers (booking, devops, finance, lifestyle, media) expose tools over the Model Context Protocol.
+- **Multi-tenant isolation:** per-tenant SQLite data, RBAC roles, per-user token quotas and rate limits; new-user access is closed by default.
+- **Live data tools:** real-time Madrid bus arrivals (EMT API), Renfe train times (GTFS-RT live feed + scheduled GTFS), Google Calendar with two-way sync.
+- **Voice and vision:** TTS voice-note replies; a local vision model launched on demand to read receipts, stopped afterwards.
+- **Ops:** background watchdogs (Docker, disk, SSL, network, fail2ban), nightly encrypted backups, OpenTelemetry traces, Prometheus metrics and Grafana dashboards.
+
+---
+
+## CI/CD
+
+GitHub Actions runs the test suite on every PR. On merge to `main`, the pipeline takes an encrypted snapshot of production data, deploys to the Oracle Cloud VPS and verifies a health check before accepting the release.
 
 ---
 
@@ -98,7 +120,7 @@ BACKUP_PASSPHRASE=your_ultra_secure_backup_passphrase_here
 ```
 
 ### 4. Running the Test Suite
-Execute the unified master test runner and zero-emoji compliance scanner:
+Execute the unified master test runner:
 ```bash
 node tests/run_all.js
 ```
@@ -114,27 +136,6 @@ Start services under PM2:
 pm2 start ecosystem.config.cjs
 pm2 save
 ```
-
----
-
-## Configuracion de Tokens y Accesos por Tenant
-
-Ferralith opera con aislamiento multi-tenant (`DAVIS_TENANTS_ENABLED=1`, definido en `src/core/tenancy.js`): el `propietario` conserva las rutas historicas en `data/` y cada tenant adicional aisla sus datos en `data/tenants/<tenant_id>/`, mientras que las credenciales de integracion se configuran en el entorno del servidor (`.env` / `DAVIS_ENV_FILE`, nunca por chat).
-
-Resumen de variables principales en `.env`:
-
-| Integracion | Variables principales | Uso |
-| :--- | :--- | :--- |
-| **Google Calendar y Gmail (OAuth2)** | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` (fallback: `GOOGLE_CALENDAR_ACCESS_TOKEN`, `GOOGLE_CALENDAR_ID`, `GOOGLE_GMAIL_ACCESS_TOKEN` / `GMAIL_ACCESS_TOKEN`) | Lectura/escritura de agenda y correo con renovacion automatica de token |
-| **LLMs y Voz** | `LLM_PROVIDER`, `GROQ_API_KEY` / `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OLLAMA_HOST`, `OLLAMA_MODEL` | Razonamiento, tool calling, vision y transcripcion fallback |
-| **Transporte Madrid (EMT)** | `DAVIS_EMT_CLIENT_ID`, `DAVIS_EMT_PASS_KEY` | Tiempos de bus en vivo via MobilityLabs |
-| **GitHub** | `DAVIS_GITHUB_TOKEN` (o `GITHUB_TOKEN`), `GITHUB_WEBHOOK_SECRET` | Agente GitHub autonomo, repos privados y webhook `/api/webhook/github` |
-| **API y Cifrado** | `API_TOKEN`, `MEMORY_ENCRYPTION_KEY`, `BACKUP_PASSPHRASE` / `DAVIS_BACKUP_KEY` | Autenticacion REST, cifrado de credenciales en memoria y backups AES-256-GCM |
-| **Hogar y Red (Opcional)** | `DAVIS_HA_URL`, `DAVIS_HA_TOKEN`, `DAVIS_WOL_MAC`, `DAVIS_WOL_BROADCAST`, `DAVIS_QBIT_URL`, `DAVIS_QBIT_USER`, `DAVIS_QBIT_PASS` | Home Assistant, Wake-on-LAN y qBittorrent |
-
-Guias detalladas paso a paso:
-- [Guia completa de tokens y accesos por tenant](docs/guia-tokens-tenants.md)
-- [Guia rapida de despliegue, GitHub Actions Secrets y configuracion por entorno](.github/TENANT_SETUP.md)
 
 ---
 

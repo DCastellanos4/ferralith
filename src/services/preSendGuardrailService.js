@@ -871,7 +871,7 @@ export function guardHallucinations(texto, contexto = {}) {
   // 2. Validate phone numbers / JIDs
   const autorizados = recopilarDestinatariosAutorizados(contexto);
   // Match candidate phone numbers: also captures international format with spaces/hyphens
-  // e.g. "+34 635605605", "+34-690-358-664" as a single token so the full number is verified.
+  // e.g. "+34 6XX XXX XXX", "+34-690-358-664" as a single token so the full number is verified.
   // The alternation order matters: try the spaced/hyphenated international format first.
   const regexTelefonos = /(?<![\w@])\+[1-9]\d{0,3}[\s-]\d[\d\s-]{5,13}\d(?![\w@])|\b(?<![+\w])[1-9]\d{12,20}@lid\b|(?<![\w@])\+?[1-9]\d{8,14}(?:@s\.whatsapp\.net)?(?!\w)/g;
 
@@ -890,7 +890,7 @@ export function guardHallucinations(texto, contexto = {}) {
 
     // Suffix match: an authorized number may include the country prefix while the
     // captured token only contains the subscriber number (e.g. authorized has
-    // "34635605605" but we captured "635605605" or vice-versa).
+    // "346XXXXXXXXX" but we captured "6XXXXXXXX" or vice-versa).
     if (rawDigitos.length >= 7) {
       for (const auth of autorizados) {
         const authDigitos = auth.replace(/\D/g, '');
